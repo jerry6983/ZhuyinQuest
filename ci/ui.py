@@ -29,22 +29,25 @@ def start(upto):
     open('p.xml','w').write(x); adb('push','p.xml','/data/local/tmp/p.xml')
     adb('shell',f'run-as {PKG} mkdir -p shared_prefs; run-as {PKG} cp /data/local/tmp/p.xml shared_prefs/progress.xml')
     adb('shell','monkey','-p',PKG,'-c','android.intent.category.LAUNCHER','1'); time.sleep(9)
-def run(tag):
-    start(None); shot(tag+'_01home')
-    tap('開始冒險',wait=4); shot(tag+'_02say')
-    for i in range(3,7):
-        tap('下一步',wait=3); shot(f'{tag}_0{i}step')
-    start('c6l1'); tap('開始冒險',wait=3); tap('下一步',wait=4)
-    tap('下一步',wait=14); shot(tag+'_10trace')
-    start(allid[-1]); shot(tag+'_11home2'); tap('開始冒險',wait=3); tap('下一步',wait=3); shot(tag+'_12read'); tap('讀完了',wait=3); shot(tag+'_13readq')
-    start(allid[8]); tap('關卡清單',wait=3); shot(tag+'_20list')
-    start(allid[8]); tap('我的獎章',wait=3); shot(tag+'_21badge')
-    start(allid[8]); tap('冒險地圖',wait=10); shot(tag+'_22world')
+def go(jobs):
+    for f in jobs:
+        if b'device' not in adb('get-state').stdout: print('EMULATOR GONE'); return
+        try: f()
+        except Exception as e: print('EXC',e)
+def home(): start(None); shot('01home')
+def pick(): start(allid[0]) ; tap('關卡清單'); shot('20list')
+def trace(): start('c6l1'); tap('開始冒險',wait=3); tap('下一步',wait=4); tap('下一步',wait=14); shot('10trace')
+def exam(): start(allid[23]); tap('開始冒險',wait=3); tap('下一步',wait=3); shot('14pick')
+def read(): start(allid[-1]); tap('開始冒險',wait=3); tap('下一步',wait=3); shot('12read'); tap('讀完了',wait=3); shot('13readq')
+def lst(): start(allid[8]); tap('關卡清單',wait=3); shot('20list')
+def bad(): start(allid[8]); tap('我的獎章',wait=3); shot('21badge')
+def sett(): start(allid[8]); adb('shell','input','tap',*SET); time.sleep(2); shot('23set')
+def world(): start(allid[8]); tap('冒險地圖',wait=12); shot('22world')
+import sys
+part=sys.argv[1]
 adb('logcat','-c')
-SZ=[('land','2560x1600',320),('phone','1080x2340',420)]
-for tag,wh,dpi in SZ:
-    adb('shell','settings','put','system','accelerometer_rotation','0'); adb('shell','settings','put','system','user_rotation','0')
-    adb('shell','wm','size',wh); adb('shell','wm','density',str(dpi)); time.sleep(4)
-    try: run(tag)
-    except Exception as e: print('EXC',e)
+adb('shell','settings','put','system','accelerometer_rotation','0'); adb('shell','settings','put','system','user_rotation','0')
+wh,dpi,SET={'land':('1920x1200','240',('1836','110')),'phone':('720x1560','280',('660','90'))}[part]
+adb('shell','wm','size',wh); adb('shell','wm','density',dpi); time.sleep(5)
+go([home,trace,exam,read,lst,bad,sett,world])
 open('shots/crash.txt','wb').write(adb('logcat','-d','-b','crash').stdout[-6000:])

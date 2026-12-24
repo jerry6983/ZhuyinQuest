@@ -173,12 +173,7 @@ fun LevelScreen(
                     horizontalArrangement = Arrangement.spacedBy(d(18)),
                 ) {
                     Board(Modifier.weight(1.2f).fillMaxHeight()) {
-                        Column(
-                            Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(d(14), Alignment.CenterVertically),
-                            content = board,
-                        )
+                        BoardContent(board)
                     }
                     Column(Modifier.weight(0.8f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
                         SpeechBubble(bubble.text, Modifier.fillMaxWidth(), tailDown = true, onReplay = replay)
@@ -198,12 +193,7 @@ fun LevelScreen(
                     SpeechBubble(bubble.text, Modifier.weight(1f).padding(bottom = 8.dp), onReplay = replay)
                 }
                 Board(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
-                    Column(
-                        Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(d(14), Alignment.CenterVertically),
-                        content = board,
-                    )
+                    BoardContent(board)
                 }
                 Desk { Box(Modifier.fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) { desk() } }
             }
@@ -255,6 +245,24 @@ fun LevelScreen(
 
 @Composable
 private fun StepLayout(board: @Composable ColumnScope.() -> Unit, desk: @Composable () -> Unit) = LocalFrame.current(board, desk)
+
+/** 黑板裡面可以用的高度（寫字板用來決定大小） */
+private val LocalBoardHeight = staticCompositionLocalOf { 400.dp }
+
+@Composable
+private fun BoardContent(board: @Composable ColumnScope.() -> Unit) {
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+        val h = maxHeight
+        CompositionLocalProvider(LocalBoardHeight provides h) {
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(d(14), Alignment.CenterVertically),
+                content = board,
+            )
+        }
+    }
+}
 
 /** 講桌上一排按鈕 */
 @Composable
@@ -569,8 +577,8 @@ private fun TraceView(step: TraceStep, ctl: LevelCtl) {
             TraceBoard(
                 state,
                 Modifier
-                    .widthIn(max = d(340))
-                    .fillMaxWidth(0.9f),
+                    .widthIn(max = (LocalBoardHeight.current - d(56)).coerceIn(120.dp, d(420)))
+                    .fillMaxWidth(),
             ) { ok ->
                 if (ok) {
                     if (state.finished) {
