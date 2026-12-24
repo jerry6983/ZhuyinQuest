@@ -1,0 +1,14 @@
+*.iml
+.gradle
+/local.properties
+/.idea
+.DS_Store
+/build
+/app/build
+/captures
+.externalNativeBuild
+.cxx
+!app/debug.keystore
+/tools/run_voice.bat
+/tools/voice_log.txt
+__pycache__/
