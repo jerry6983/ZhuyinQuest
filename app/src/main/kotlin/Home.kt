@@ -175,10 +175,11 @@ private fun Boss(app: AppState, welcome: Line, modifier: Modifier) {
     val t = rememberInfiniteTransition(label = "boss")
     val breathe by t.animateFloat(0.985f, 1f, infiniteRepeatable(tween(1800, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "breathe")
     BoxWithConstraints(modifier, contentAlignment = Alignment.BottomCenter) {
+        val bh = maxHeight // 裡面的 Box 不能直接用 maxHeight
         val circle = maxOf(maxHeight * 1.08f, maxWidth * 0.9f)
         val w = minOf(maxWidth * 0.86f, maxHeight * 0.98f)
         Box(Modifier.fillMaxSize().clipToBounds(), contentAlignment = Alignment.BottomCenter) {
-            Box(Modifier.offset(y = maxHeight * 0.14f).requiredSize(circle).background(C.SunLight, CircleShape))
+            Box(Modifier.offset(y = bh * 0.14f).requiredSize(circle).background(C.SunLight, CircleShape))
             Image(
                 painterResource(R.drawable.pic_shiba_boss), "柴柴",
                 Modifier.offset(y = 6.dp + w * 0.022f).size(w, w * 1.005f)
