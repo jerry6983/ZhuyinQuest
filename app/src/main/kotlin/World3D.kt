@@ -1076,10 +1076,12 @@ fun WorldScreen(
                 val total = remember(refresh) { app.progress.total(app.content) }
                 StarChip(total)
                 Spacer(Modifier.weight(1f))
-                Chip(onClick = {
+                val goNext = {
                     val t = world.nextTarget()
                     if (t == null) toast = "全部關卡都過關了！" else world.walkTo(t) { onPlay(t.ci, t.li) }
-                }) { Icon24(R.drawable.ic_compass, d(26)); ZText("下一關", size = s(17)) }
+                }
+                if (isNarrow()) RoundChip(R.drawable.ic_compass, goNext)
+                else Chip(onClick = goNext) { Icon24(R.drawable.ic_compass, d(26)); ZText("下一關", size = s(17)) }
                 RoundChip(if (app.sound.musicOn) R.drawable.ic_music else R.drawable.ic_music_off) { app.sound.toggleMusic() }
                 RoundChip(R.drawable.ic_list, onList)
             }

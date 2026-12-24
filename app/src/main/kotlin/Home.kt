@@ -130,7 +130,7 @@ fun HomeScreen(
             Spacer(Modifier.weight(1f))
             val ch = next?.chapter ?: app.content.chapters.first()
             Chip(onClick = onList) {
-                ZText("第${app.content.chapters.indexOf(ch) + 1}站 ${ch.title}", size = s(17))
+                ZText(if (isNarrow()) ch.short else "第${app.content.chapters.indexOf(ch) + 1}站 ${ch.short}", size = s(17))
                 Icon24(R.drawable.ic_down, d(18))
             }
             RoundChip(R.drawable.ic_gear) { settings = true }
@@ -159,7 +159,7 @@ fun HomeScreen(
 private fun Chalkboard(h: Dp) {
     Column(Modifier.fillMaxWidth()) {
         Box(Modifier.fillMaxWidth().height(h).background(C.Board), contentAlignment = Alignment.Center) {
-            Text(
+            if (!isNarrow()) Text(
                 "ㄅ  ㄆ  ㄇ  ㄈ", color = C.Chalk, fontSize = s(36), style = BaseText,
                 modifier = Modifier.alpha(0.9f).padding(top = 4.dp),
             )
@@ -174,11 +174,17 @@ private fun Chalkboard(h: Dp) {
 private fun Boss(app: AppState, welcome: Line, modifier: Modifier) {
     val t = rememberInfiniteTransition(label = "boss")
     val breathe by t.animateFloat(0.985f, 1f, infiniteRepeatable(tween(1800, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "breathe")
-    BoxWithConstraints(modifier, contentAlignment = Alignment.BottomCenter) {
-        val bh = maxHeight // 裡面的 Box 不能直接用 maxHeight
-        val circle = maxOf(maxHeight * 1.08f, maxWidth * 0.9f)
-        val w = minOf(maxWidth * 0.86f, maxHeight * 0.98f)
-        Box(Modifier.fillMaxSize().clipToBounds(), contentAlignment = Alignment.BottomCenter) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        SpeechBubble(
+            welcome.text,
+            Modifier.fillMaxWidth().padding(start = d(18), end = d(18), top = 6.dp),
+            tailDown = true,
+            onReplay = { app.voice.speak(welcome.tts) },
+        )
+        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).clipToBounds(), contentAlignment = Alignment.BottomCenter) {
+            val bh = maxHeight // 裡面的 Box 不能直接用 maxHeight
+            val circle = maxOf(maxHeight * 1.08f, maxWidth * 0.9f)
+            val w = minOf(maxWidth * 0.86f, maxHeight * 0.98f)
             Box(Modifier.offset(y = bh * 0.14f).requiredSize(circle).background(C.SunLight, CircleShape))
             Image(
                 painterResource(R.drawable.pic_shiba_boss), "柴柴",
@@ -186,12 +192,6 @@ private fun Boss(app: AppState, welcome: Line, modifier: Modifier) {
                     .graphicsLayer { scaleY = breathe; transformOrigin = TransformOrigin(0.5f, 1f) },
             )
         }
-        SpeechBubble(
-            welcome.text,
-            Modifier.align(Alignment.TopStart).padding(start = d(16), top = 4.dp).widthIn(max = minOf(maxWidth * 0.62f, d(330))),
-            tailDown = true,
-            onReplay = { app.voice.speak(welcome.tts) },
-        )
     }
 }
 

@@ -173,12 +173,7 @@ fun LevelScreen(
                     horizontalArrangement = Arrangement.spacedBy(d(18)),
                 ) {
                     Board(Modifier.weight(1.2f).fillMaxHeight()) {
-                        Column(
-                            Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(d(14), Alignment.CenterVertically),
-                            content = board,
-                        )
+                        BoardContent(board)
                     }
                     Column(Modifier.weight(0.8f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
                         SpeechBubble(bubble.text, Modifier.fillMaxWidth(), tailDown = true, onReplay = replay)
@@ -198,12 +193,7 @@ fun LevelScreen(
                     SpeechBubble(bubble.text, Modifier.weight(1f).padding(bottom = 8.dp), onReplay = replay)
                 }
                 Board(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
-                    Column(
-                        Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(d(14), Alignment.CenterVertically),
-                        content = board,
-                    )
+                    BoardContent(board)
                 }
                 Desk { Box(Modifier.fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) { desk() } }
             }
@@ -255,6 +245,24 @@ fun LevelScreen(
 
 @Composable
 private fun StepLayout(board: @Composable ColumnScope.() -> Unit, desk: @Composable () -> Unit) = LocalFrame.current(board, desk)
+
+/** 黑板裡面可以用的高度（寫字板用來決定大小） */
+private val LocalBoardHeight = staticCompositionLocalOf { 400.dp }
+
+@Composable
+private fun BoardContent(board: @Composable ColumnScope.() -> Unit) {
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+        val h = maxHeight
+        CompositionLocalProvider(LocalBoardHeight provides h) {
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(d(14), Alignment.CenterVertically),
+                content = board,
+            )
+        }
+    }
+}
 
 /** 講桌上一排按鈕 */
 @Composable
@@ -506,7 +514,8 @@ private fun PickView(step: PickStep, ctl: LevelCtl) {
 
 /** 句子：空格 ＿ 和方框 ［ ］ 用紅色標出來 */
 @Composable
-private fun SentenceText(text: String, size: androidx.compose.ui.unit.TextUnit = s(30)) {
+private fun SentenceText(raw: String, size: androidx.compose.ui.unit.TextUnit = s(30)) {
+    val text = keepSyllables(raw)
     val styled = androidx.compose.ui.text.buildAnnotatedString {
         var inBox = false
         text.forEach { ch ->
@@ -569,8 +578,8 @@ private fun TraceView(step: TraceStep, ctl: LevelCtl) {
             TraceBoard(
                 state,
                 Modifier
-                    .widthIn(max = d(340))
-                    .fillMaxWidth(0.9f),
+                    .widthIn(max = (LocalBoardHeight.current - d(56)).coerceIn(120.dp, d(420)))
+                    .fillMaxWidth(),
             ) { ok ->
                 if (ok) {
                     if (state.finished) {
@@ -586,9 +595,9 @@ private fun TraceView(step: TraceStep, ctl: LevelCtl) {
         },
         desk = {
             DeskRow {
-                BigBtn("看示範", C.Board, Modifier.weight(1f), icon = R.drawable.ic_eye, size = s(20)) { ctl.run { state.reset(); state.playDemo() } }
-                BigBtn("重寫", C.Blue, Modifier.weight(1f), icon = R.drawable.ic_replay, size = s(20)) { state.reset() }
-                BigBtn("下一步", C.Green, Modifier.weight(1f), icon = R.drawable.ic_next, enabled = state.finished, size = s(20)) { ctl.next() }
+                BigBtn("看示範", C.Board, Modifier.weight(1f), icon = if (isNarrow()) null else R.drawable.ic_eye, size = s(20)) { ctl.run { state.reset(); state.playDemo() } }
+                BigBtn("重寫", C.Blue, Modifier.weight(1f), icon = if (isNarrow()) null else R.drawable.ic_replay, size = s(20)) { state.reset() }
+                BigBtn("下一步", C.Green, Modifier.weight(1f), icon = if (isNarrow()) null else R.drawable.ic_next, enabled = state.finished, size = s(20)) { ctl.next() }
             }
         },
     )
@@ -625,9 +634,9 @@ private fun ResultView(
         },
         desk = {
             DeskRow {
-                BigBtn("地圖", C.Blue, Modifier.weight(1f), icon = R.drawable.ic_map, onClick = onMap)
-                BigBtn("再玩一次", C.Board, Modifier.weight(1f), icon = R.drawable.ic_replay, onClick = onAgain)
-                if (onNextLevel != null) BigBtn("下一關", C.Red, Modifier.weight(1f), icon = R.drawable.ic_next, onClick = onNextLevel)
+                BigBtn("地圖", C.Blue, Modifier.weight(1f), icon = if (isNarrow()) null else R.drawable.ic_map, onClick = onMap)
+                BigBtn("再玩一次", C.Board, Modifier.weight(1f), icon = if (isNarrow()) null else R.drawable.ic_replay, onClick = onAgain)
+                if (onNextLevel != null) BigBtn("下一關", C.Red, Modifier.weight(1f), icon = if (isNarrow()) null else R.drawable.ic_next, onClick = onNextLevel)
             }
         },
     )
