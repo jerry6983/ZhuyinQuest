@@ -130,7 +130,7 @@ fun HomeScreen(
             Spacer(Modifier.weight(1f))
             val ch = next?.chapter ?: app.content.chapters.first()
             Chip(onClick = onList) {
-                ZText("第${app.content.chapters.indexOf(ch) + 1}站 ${ch.short}", size = s(17))
+                ZText(if (isNarrow()) ch.short else "第${app.content.chapters.indexOf(ch) + 1}站 ${ch.short}", size = s(17))
                 Icon24(R.drawable.ic_down, d(18))
             }
             RoundChip(R.drawable.ic_gear) { settings = true }
@@ -159,7 +159,7 @@ fun HomeScreen(
 private fun Chalkboard(h: Dp) {
     Column(Modifier.fillMaxWidth()) {
         Box(Modifier.fillMaxWidth().height(h).background(C.Board), contentAlignment = Alignment.Center) {
-            Text(
+            if (!isNarrow()) Text(
                 "ㄅ  ㄆ  ㄇ  ㄈ", color = C.Chalk, fontSize = s(36), style = BaseText,
                 modifier = Modifier.alpha(0.9f).padding(top = 4.dp),
             )

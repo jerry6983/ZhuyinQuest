@@ -45,7 +45,7 @@ def sett(): start(allid[8]); adb('shell','input','tap',*SET); time.sleep(2); sho
 def world(): start(allid[8]); tap('冒險地圖',wait=12); shot('22world')
 import sys
 part=sys.argv[1]
-adb('logcat','-c')
+adb('logcat','-c'); adb('shell','settings','put','global','hide_error_dialogs','1'); adb('shell','input','keyevent','4')
 adb('shell','settings','put','system','accelerometer_rotation','0'); adb('shell','settings','put','system','user_rotation','0')
 wh,dpi,SET={'land':('1920x1200','240',('1836','110')),'phone':('720x1560','280',('660','90'))}[part]
 adb('shell','wm','size',wh); adb('shell','wm','density',dpi); time.sleep(5)
