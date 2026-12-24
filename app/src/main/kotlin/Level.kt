@@ -514,7 +514,8 @@ private fun PickView(step: PickStep, ctl: LevelCtl) {
 
 /** 句子：空格 ＿ 和方框 ［ ］ 用紅色標出來 */
 @Composable
-private fun SentenceText(text: String, size: androidx.compose.ui.unit.TextUnit = s(30)) {
+private fun SentenceText(raw: String, size: androidx.compose.ui.unit.TextUnit = s(30)) {
+    val text = keepSyllables(raw)
     val styled = androidx.compose.ui.text.buildAnnotatedString {
         var inBox = false
         text.forEach { ch ->

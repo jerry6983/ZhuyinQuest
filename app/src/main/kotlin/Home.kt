@@ -130,7 +130,7 @@ fun HomeScreen(
             Spacer(Modifier.weight(1f))
             val ch = next?.chapter ?: app.content.chapters.first()
             Chip(onClick = onList) {
-                ZText("第${app.content.chapters.indexOf(ch) + 1}站 ${ch.title}", size = s(17))
+                ZText("第${app.content.chapters.indexOf(ch) + 1}站 ${ch.short}", size = s(17))
                 Icon24(R.drawable.ic_down, d(18))
             }
             RoundChip(R.drawable.ic_gear) { settings = true }

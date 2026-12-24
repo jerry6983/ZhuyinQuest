@@ -108,7 +108,7 @@ fun Glyph(text: String, size: TextUnit, zhuyin: String? = null, color: Color = P
     when {
         isHan(text) -> HanziZhuyin(text, zhuyin, size, color)
         isZhuyin(text) && text.length > 1 -> ZhuyinVertical(text, size * 0.62f, color)
-        else -> Text(text, fontSize = size, color = color, style = BaseText, textAlign = TextAlign.Center)
+        else -> Text(keepSyllables(text), fontSize = size, color = color, style = BaseText, textAlign = TextAlign.Center)
     }
 }
 

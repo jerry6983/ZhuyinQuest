@@ -128,7 +128,7 @@ fun MapScreen(app: AppState, refresh: Int, onBack: () -> Unit, onWorld: () -> Un
     Column(Modifier.fillMaxSize().background(C.Cream)) {
         PageBar("關卡清單", onBack) {
             StarChip(total, app.content.chapters.sumOf { it.levels.size } * 3)
-            Chip(onClick = onWorld) { Icon24(R.drawable.ic_map, d(24)); ZText("冒險地圖", size = s(17)) }
+            if (isNarrow()) RoundChip(R.drawable.ic_map, onWorld) else Chip(onClick = onWorld) { Icon24(R.drawable.ic_map, d(24)); ZText("冒險地圖", size = s(17)) }
         }
         LazyColumn(
             Modifier.fillMaxSize(),

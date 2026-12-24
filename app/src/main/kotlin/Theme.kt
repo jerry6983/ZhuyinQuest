@@ -148,10 +148,17 @@ private fun tokenize(text: String): List<Token> {
     return out
 }
 
+/** 窄螢幕（直拿手機）：上方的小牌子只留圖示 */
+@Composable
+fun isNarrow(): Boolean = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 520
+
+/** 注音句子換行時，不要把同一個字的注音拆開 */
+fun keepSyllables(t: String): String = t.replace(Regex("(?<=[ㄅ-ㄩˊˇˋ˙])(?=[ㄅ-ㄩˊˇˋ˙])"), "\u2060")
+
 /** 估計一段文字有幾個字寬，用來自動縮小字級 */
 fun textUnits(s: String, zhuyin: Boolean): Float = s.fold(0f) { w, c ->
     w + when {
-        c in '\u4e00'..'\u9fff' -> if (zhuyin && ZyData.map.containsKey(c)) 1.42f else 1.02f
+        c in '\u4e00'..'\u9fff' -> if (zhuyin && ZyData.map.containsKey(c)) 1.54f else 1.04f
         c == ' ' -> 0.3f
         c in "0123456789/+-" -> 0.62f
         else -> 1.02f
@@ -287,7 +294,7 @@ fun BigBtn(
         horizontalArrangement = Arrangement.spacedBy(d(8), Alignment.CenterHorizontally),
     ) {
         if (icon != null) Box(Modifier.size(d(34)).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) { Icon24(icon, d(22)) }
-        ZText(label, size = size, color = textColor)
+        FitZText(label, size, Modifier.weight(1f, fill = false), color = textColor)
     }
 }
 
@@ -353,27 +360,28 @@ fun CreamCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     ) { content() }
 }
 
-/** 說話的泡泡：白底咖啡色框，尖角朝下（tailDown）或朝右 */
+/** 說話的泡泡：白底咖啡色框，尖角朝下（tailDown）或朝左 */
 fun Modifier.speech(tailDown: Boolean = false): Modifier = drawBehind {
     val b = 3.dp.toPx()
     val tail = 13.dp.toPx()
     val r = CornerRadius(20.dp.toPx())
-    val right = if (tailDown) size.width - b / 2 else size.width - tail
+    val left = if (tailDown) b / 2 else tail
+    val right = size.width - b / 2
     val bottom = if (tailDown) size.height - tail else size.height - b / 2
-    val body = Path().apply { addRoundRect(RoundRect(Rect(b / 2, b / 2, right, bottom), r)) }
+    val body = Path().apply { addRoundRect(RoundRect(Rect(left, b / 2, right, bottom), r)) }
     val tip = Path().apply {
         if (tailDown) {
             val x = size.width * 0.72f
             moveTo(x - 12.dp.toPx(), bottom - 6.dp.toPx()); lineTo(x + 4.dp.toPx(), size.height - b / 2); lineTo(x + 10.dp.toPx(), bottom - 6.dp.toPx()); close()
         } else {
             val y = minOf(size.height * 0.5f, 34.dp.toPx())
-            moveTo(right - 6.dp.toPx(), y - 10.dp.toPx()); lineTo(size.width - b / 2, y); lineTo(right - 6.dp.toPx(), y + 10.dp.toPx()); close()
+            moveTo(left + 6.dp.toPx(), y - 10.dp.toPx()); lineTo(b / 2, y); lineTo(left + 6.dp.toPx(), y + 10.dp.toPx()); close()
         }
     }
     val all = Path.combine(PathOperation.Union, body, tip)
     drawPath(all, Color.White)
     drawPath(all, C.Line, style = Stroke(b, join = StrokeJoin.Round))
-}.padding(start = 8.dp, end = if (tailDown) 8.dp else 21.dp, top = 9.dp, bottom = if (tailDown) 22.dp else 9.dp)
+}.padding(start = if (tailDown) 8.dp else 21.dp, end = 8.dp, top = 9.dp, bottom = if (tailDown) 22.dp else 9.dp)
 
 /** 半透明底 + 中間一張卡片（設定、過關） */
 @Composable
