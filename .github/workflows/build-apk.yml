@@ -20,8 +20,7 @@ jobs:
           ./gradlew assembleDebug --no-daemon
           mkdir -p out
           cp app/build/outputs/apk/debug/app-debug.apk "out/ZhuyinQuest-build${{ github.run_number }}.apk"
-      - uses: actions/upload-artifact@v4
-        with: { name: "ZhuyinQuest-build${{ github.run_number }}", path: out/*.apk }
+      # 成品只放 Releases，不另存 Actions artifact（免費空間只有 0.5 GB，所有專案共用）
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
