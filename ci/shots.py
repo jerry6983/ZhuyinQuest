@@ -22,10 +22,10 @@ def nodes():
             t = ''.join((m.get('text') or '') + (m.get('content-desc') or '') for m in n.iter('node')); out.append((re.sub(r'[^\u4e00-\u9fffA-Z\d]', '', t), list(map(int, re.findall(r'\d+', n.get('bounds'))))))
     return out
 def xy(x, y): adb('shell', 'input', 'tap', str(int(x)), str(int(y)))
-def tap(txt, wait=2.0, last=False):
+def tap(txt, wait=2.0):
     hit = [b for t, b in nodes() if txt in t]
     if not hit: log('找不到', txt, [t[:12] for t, _ in nodes()][:20]); return False
-    b = hit[-1 if last else 0]; xy((b[0] + b[2]) / 2, (b[1] + b[3]) / 2); time.sleep(wait); return True
+    b = min(hit, key=lambda b: (b[2] - b[0]) * (b[3] - b[1])); xy((b[0] + b[2]) / 2, (b[1] + b[3]) / 2); time.sleep(wait); return True
 C = json.load(open('app/src/main/assets/content.json'))['chapters']
 def put(name, xml):
     open('p.xml', 'w').write("<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map>" + xml + '</map>'); adb('push', 'p.xml', '/data/local/tmp/p.xml'); adb('shell', f'run-as {PKG} mkdir -p shared_prefs; run-as {PKG} cp /data/local/tmp/p.xml shared_prefs/{name}.xml')
