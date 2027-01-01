@@ -12,6 +12,6 @@
 - [x] 封測版程式、圖示、商店圖文、隱私權政策、表單答案
 - [x] 隱私權政策：https://qijia-app-a.vercel.app/zhuyinquest-privacy.html（檔案在 qijia-app-a 的 public/）
 - [ ] 簽名的 AAB（金鑰由 Jerry 產生和保管）
-- [x] Play Console 已建立 App（2027-01-01，全部是草稿）：隱私權、登入、廣告、政府、金融、健康、類別、聯絡信箱、商店圖文
-- [ ] Play Console 待填：內容分級（要先同意 IARC 條款）→ 目標年齡 → 資料安全性（草稿已填，等目標年齡才能儲存）→ AI 素材聲明
-- [ ] 上傳 AAB 到 Alpha（草稿）、送審（送審前要先問 Jerry）
+- [x] Play Console 已建立 App（2027-01-01），所有表單和商店圖文都已儲存，還沒送審：內容分級 3+、目標年齡 6–12、資料安全性（錄音：只短暫處理）、不加 AI 標籤、不加入教師認可計畫、不顯示家庭政策徽章
+- [ ] 封閉測試（Alpha）的國家、測試人員由 Jerry 自己設定
+- [ ] 上傳 AAB 到 Alpha、送審（送審前要先問 Jerry）
