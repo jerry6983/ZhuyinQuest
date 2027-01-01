@@ -14,5 +14,5 @@ open(T + '/a.html', 'w', encoding='utf8').write(html)
 open(T + '/a.js', 'w').write("const{chromium}=require('playwright');(async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:1080,height:1920}});await p.goto('file://%s/a.html');await p.waitForTimeout(800);for(let i=0;i<%d;i++)await(await p.$('#s'+i)).screenshot({path:`%s/phone-${i+1}.png`});await b.close()})()" % (T, len(PHONE), OUT))
 subprocess.run(['node', T + '/a.js'], check=True, env={**os.environ, 'NODE_PATH': subprocess.run(['npm', 'root', '-g'], capture_output=True, text=True).stdout.strip()})
 for i, n in enumerate(('03-card', '09-cheer', '10-write', '11-read', '14-list4', '16-world'), 1):
-    im = Image.open(f'{SRC}/tablet/shots/{n}.jpg'); im.crop((0, 36, 1920, 1200)).save(f'{OUT}/tablet-{i}.png')
+    im = Image.open(f'{SRC}/tablet/shots/{n}.jpg'); im.crop((0, 48, 1920, 1128)).save(f'{OUT}/tablet-{i}.png')
 print('完成', OUT)
