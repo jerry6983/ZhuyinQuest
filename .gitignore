@@ -16,3 +16,10 @@ __pycache__/
 /tools/voice_progress.txt
 /tools/chars3d/out/
 /tools/music/out/*.wav
+# 簽署金鑰和打包好的正式版，不能傳到 GitHub
+*.jks
+*.keystore
+!app/debug.keystore
+keystore.properties
+/app/release
+/zhuyinquest

@@ -208,7 +208,7 @@ fun SettingsScreen(app: AppState, onPro: () -> Unit, onBack: () -> Unit) {
                 BigBtn("清除全部進度", C.Red, size = s(18)) { confirmReset = true }
             }
             Section("給爸爸媽媽") {
-                SettingRow(R.drawable.ic_lock, "隱私權政策", null) { doc = "privacy" }
+                SettingRow(R.drawable.ic_lock_dark, "隱私權政策", null) { doc = "privacy" }
                 SettingRow(R.drawable.ic_paper, "素材授權", null) { doc = "licenses" }
                 Text("版本 ${BuildConfig.VERSION_NAME}", color = Pal.Soft, fontSize = s(13))
             }
