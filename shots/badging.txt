@@ -1,0 +1,13 @@
+package: name='com.jerry.zhuyinquest' versionCode='10' versionName='3.1-beta' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+minSdkVersion:'26'
+targetSdkVersion:'36'
+uses-permission: name='android.permission.RECORD_AUDIO'
+uses-permission: name='com.jerry.zhuyinquest.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'
+launchable-activity: name='com.jerry.zhuyinquest.MainActivity'  label='' icon=''
+-rw-r--r-- 1 runner runner 28426386 Jan  1 08:57 release.apk
+
+app/build/outputs/bundle/release:
+total 25912
+drwxr-xr-x 2 runner runner     4096 Jan  1 08:57 .
+drwxr-xr-x 3 runner runner     4096 Jan  1 08:57 ..
+-rw-r--r-- 1 runner runner 26524341 Jan  1 08:57 app-release.aab

@@ -1,0 +1,27 @@
+size b'Physical size: 2560x1600\nOverride size: 1920x1200\n'
+截圖 01-home
+截圖 02-say
+截圖 03-card
+截圖 04-speak
+沒有字的按鈕 [('', [31, 59, 129, 157]), ('', [589, 194, 687, 292]), ('', [1216, 595, 1395, 774])]
+截圖 05-parent
+截圖 06-declined
+截圖 07-pick
+截圖 08-word
+截圖 09-cheer
+截圖 10-write
+截圖 11-read
+截圖 12-question
+截圖 13-list
+截圖 14-list4
+截圖 15-badges
+截圖 16-world
+截圖 17-run
+截圖 18-stand
+設定鈕 [1791, 63, 1885, 157]
+截圖 19-settings
+截圖 20-settings2
+截圖 21-privacy
+b'g...\nPerforming Incremental Install\nSuccess\nInstall command complete in 1213 ms\n' b'All files should be loaded. Notifying the device.\n'
+截圖 30-release
+截圖 31-release
