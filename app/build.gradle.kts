@@ -4,6 +4,9 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// 封測期間全部免費（開關在 gradle.properties）
+val betaFree = providers.gradleProperty("betaFree").orNull == "true"
+
 android {
     namespace = "com.jerry.zhuyinquest"
     compileSdk = 36
@@ -13,7 +16,8 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
-        versionName = "3.0.$versionCode"
+        versionName = "3.0.$versionCode" + if (betaFree) "-beta" else ""
+        buildConfigField("boolean", "BETA_FREE", "$betaFree")
     }
 
     signingConfigs {

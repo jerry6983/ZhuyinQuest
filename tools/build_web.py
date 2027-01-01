@@ -1,6 +1,6 @@
 """產生網頁版（web/）需要的資料：題目、注音表、圖示、配音包、圖片、音效、字型。
 配音預設讀 app/src/main/assets/voice；可用 VOICE_DIR 指定別的資料夾。改了題目或新增配音後重新執行。
-網頁版只放一年級（二年級以上是 App 的 PRO 版）；WEB_OUT=/tmp/webfull 會把 300 關全部放進那個資料夾，只用來測試。
+封測期間（gradle.properties 的 betaFree=true）放全部 300 關；正式上架後只放一年級（二年級以上是 App 的 PRO 版）；WEB_OUT=/tmp/webfull 會把 300 關全部放進那個資料夾，只用來測試。
 執行：python3 tools/build_web.py（需要 fonttools、brotli、ffmpeg）"""
 import glob, hashlib, json, os, re, shutil, subprocess, urllib.request
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
@@ -13,7 +13,8 @@ if OUT: shutil.copytree(R('web'), OUT, dirs_exist_ok=True)
 WEB = OUT or R('web')
 w = lambda *p: os.path.join(WEB, *p)
 dump = lambda o, p: json.dump(o, open(w(p), 'w', encoding='utf8'), ensure_ascii=False, separators=(',', ':'))
-if not OUT:
+FREE = 'betaFree=true' in open(R('gradle.properties'), encoding='utf8').read().split()
+if not OUT and not FREE:
     c['more'] = {g: [{'title': x['title'], 'emoji': x['emoji'], 'levels': [l['title'] for l in x['levels']]} for x in c['chapters'] if x['grade'] == g] for g in range(2, 7)}
     c['chapters'] = [x for x in c['chapters'] if x['grade'] == 1]
 dump(c, 'content.json')

@@ -196,7 +196,9 @@ fun SettingsScreen(app: AppState, onPro: () -> Unit, onBack: () -> Unit) {
                     color = Pal.Ink, fontSize = s(15),
                 )
             }
-            Section("PRO 版") {
+            if (BuildConfig.BETA_FREE) Section("封測版") {
+                Text("六個年級、300 關全部免費開放。", color = Pal.Ink, fontSize = s(15))
+            } else Section("PRO 版") {
                 Text(if (app.shop.pro) "已解鎖二到六年級。" else "一年級免費；二到六年級要解鎖 PRO 版。", color = Pal.Ink, fontSize = s(15))
                 BigBtn("看 PRO 版", C.Green, size = s(18), onClick = onPro)
             }

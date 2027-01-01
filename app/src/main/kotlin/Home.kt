@@ -218,9 +218,10 @@ private fun TaskCard(today: Int, modifier: Modifier) {
 private fun Menu(modifier: Modifier, onWorld: () -> Unit, onList: () -> Unit, onPro: () -> Unit, onBadges: () -> Unit) {
     val h = d(112)
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        listOf(
+        listOfNotNull(
             Triple("冒險地圖", R.drawable.ic_map, onWorld), Triple("選關卡", R.drawable.ic_list, onList),
-            Triple("PRO 版", R.drawable.ic_medal, onPro), Triple("我的獎章", R.drawable.ic_sticker, onBadges),
+            if (BuildConfig.BETA_FREE) null else Triple("PRO 版", R.drawable.ic_medal, onPro),
+            Triple("我的獎章", R.drawable.ic_sticker, onBadges),
         ).forEachIndexed { i, (label, icon, go) ->
             PriceTag(i, Modifier.weight(1f), height = h, onClick = go) {
                 Icon24(icon, h * 0.34f)

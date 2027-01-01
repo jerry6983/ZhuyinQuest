@@ -41,7 +41,7 @@ import com.android.billingclient.api.Purchase
 import com.android.billingclient.api.QueryProductDetailsParams
 import com.android.billingclient.api.QueryPurchasesParams
 
-/** PRO 版：Google Play 一次買斷（二到六年級） */
+/** PRO 版：Google Play 一次買斷（二到六年級）。封測期間全部免費，見 gradle.properties 的 betaFree */
 class Shop(ctx: Context) {
     companion object {
         /** Play 管理中心要建立同樣編號的「一次性產品」 */
@@ -59,7 +59,8 @@ class Shop(ctx: Context) {
     /** 測試版專用的開關，正式版沒有 */
     var testUnlock by mutableStateOf(BuildConfig.DEBUG && prefs.getBoolean("test", false))
         private set
-    val pro: Boolean get() = bought || testUnlock
+    /** 封測版全部免費 */
+    val pro: Boolean get() = BuildConfig.BETA_FREE || bought || testUnlock
 
     var price by mutableStateOf<String?>(null)
         private set
@@ -72,7 +73,8 @@ class Shop(ctx: Context) {
         .build()
 
     init {
-        client.startConnection(object : BillingClientStateListener {
+        // 封測版不收費，不用連 Google Play 付款
+        if (!BuildConfig.BETA_FREE) client.startConnection(object : BillingClientStateListener {
             override fun onBillingSetupFinished(r: BillingResult) {
                 if (r.responseCode == BillingClient.BillingResponseCode.OK) { loadPrice(); restore(false) }
             }

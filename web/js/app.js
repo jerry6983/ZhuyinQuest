@@ -7,7 +7,7 @@ const root = document.getElementById('app');
 let C, leave = null, redraw = () => {};
 const screen = (el, again) => { leave?.(); leave = null; root.replaceChildren(el); redraw = again; fit(root); scrollTo(0, 0); };
 const GN = ['', '一年級', '二年級', '三年級', '四年級', '五年級', '六年級'];
-/** 這個年級的單元（網頁版只有一年級，二年級以上在 App 的 PRO 版） */
+/** 這個年級的單元（封測期間六個年級都有；正式上架後網頁版只有一年級，二年級以上在 App 的 PRO 版） */
 const unitsOf = (g) => [...C.chapters.entries()].filter(([, c]) => c.grade === g);
 const numberOf = (ci, li) => unitsOf(C.chapters[ci].grade).findIndex(([i]) => i === ci) * 5 + li + 1;
 const starChip = (t) => chip([icon('star'), t]);
