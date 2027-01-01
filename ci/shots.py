@@ -6,11 +6,16 @@ os.makedirs('shots', exist_ok=True); LOG = open('shots/log.txt', 'w')
 def log(*a): print(*a, flush=True); print(*a, file=LOG, flush=True)
 def shot(n): open(f'shots/{n}.png', 'wb').write(adb('exec-out', 'screencap', '-p').stdout); log('截圖', n)
 def nodes():
-    for _ in range(3):
+    """畫面上可以按的東西：(文字, 位置)"""
+    root = None
+    for _ in range(5):
         adb('shell', 'rm', '-f', '/sdcard/u.xml'); r = adb('shell', 'uiautomator', 'dump', '/sdcard/u.xml'); x = adb('exec-out', 'cat', '/sdcard/u.xml').stdout.decode('utf8', 'ignore')
-        try: root = ET.fromstring(x); break
-        except Exception: log('讀不到畫面', r.stdout[:80], r.stderr[:80]); time.sleep(1)
-    else: return []
+        try: root = ET.fromstring(x)
+        except ET.ParseError: log('讀不到畫面', r.stderr[:80]); time.sleep(1); continue
+        if "isn't responding" not in x: break
+        b = [list(map(int, re.findall(r'\d+', n.get('bounds')))) for n in root.iter('node') if n.get('clickable') == 'true'][-1]   # 模擬器桌面當掉：按 Wait
+        log('關掉當機視窗'); xy((b[0] + b[2]) / 2, (b[1] + b[3]) / 2); time.sleep(2)
+    if root is None: return []
     out = []
     for n in root.iter('node'):
         if n.get('clickable') == 'true':
@@ -24,7 +29,7 @@ def tap(txt, wait=2.0, last=False):
 C = json.load(open('app/src/main/assets/content.json'))['chapters']
 def put(name, xml):
     open('p.xml', 'w').write("<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map>" + xml + '</map>'); adb('push', 'p.xml', '/data/local/tmp/p.xml'); adb('shell', f'run-as {PKG} mkdir -p shared_prefs; run-as {PKG} cp /data/local/tmp/p.xml shared_prefs/{name}.xml')
-def start(upto, wait=7):
+def start(upto, wait=9):
     """玩到 upto 之前：前面的關卡都三顆星，年級切到它那一年級"""
     adb('shell', 'am', 'force-stop', PKG); ids = []; grade = 1
     for c in C:
@@ -32,7 +37,7 @@ def start(upto, wait=7):
     for c in C:
         if c['grade'] == grade: ids += [l['id'] for l in c['levels']]
     put('progress', ''.join(f'<int name="stars_{i}" value="{2 if k % 4 == 3 else 3}" />' for k, i in enumerate(ids[:ids.index(upto)]))); put('ui', f'<int name="grade" value="{grade}" />'); adb('shell', 'run-as', PKG, 'rm', '-f', 'shared_prefs/world.xml')
-    adb('shell', 'monkey', '-p', PKG, '-c', 'android.intent.category.LAUNCHER', '1'); time.sleep(wait)
+    adb('shell', 'monkey', '-p', PKG, '-c', 'android.intent.category.LAUNCHER', '1'); time.sleep(wait); nodes()
 def level(i): return next(l for c in C for l in c['levels'] if l['id'] == i)
 def answer(i, k): return re.sub(r'[^\u4e00-\u9fff]', '', level(i)['steps'][k]['answer'])
 def home(): start('g1u03l5'); shot('01-home')
@@ -43,13 +48,13 @@ def cheer(): start('g2u01l2'); tap('開始冒險'); tap('下一步', 4); shot('0
 def write(): start('c6l4'); tap('開始冒險'); tap('下一步', 3); tap('下一步', 11); shot('10-write')
 def read(): start('g4u03l5'); tap('開始冒險', 3); shot('11-read'); tap('讀完了', 3); shot('12-question')
 def lists(): start('g1u04l3'); tap('選關卡', 3); shot('13-list'); tap('四年級', 2); shot('14-list4')
-def badges(): start('g1u07l1'); tap('我的獎章', 3); shot('15-badges')
+def badges(): start('c5l1'); tap('我的獎章', 3); shot('15-badges')
 def world():
-    start('g1u03l1'); tap('冒險地圖', 14); shot('16-world')
+    start('c2l1'); tap('冒險地圖', 14); shot('16-world')
     jx, jy = W * .14, H * .80
     p = subprocess.Popen(['adb', 'shell', 'input', 'swipe', str(int(jx)), str(int(jy)), str(int(jx)), str(int(jy - H * .09)), '4500']); time.sleep(3.2); shot('17-run'); p.wait(); time.sleep(2); shot('18-stand')
 def settings():
-    start('g1u03l1'); top = [b for t, b in nodes() if b[1] < H * .15]; b = max(top, key=lambda b: b[2]) if top else None; log('設定鈕', b)
+    start('c2l1'); top = [b for t, b in nodes() if b[1] < H * .15]; b = max(top, key=lambda b: b[2]) if top else None; log('設定鈕', b)
     if b: xy((b[0] + b[2]) / 2, (b[1] + b[3]) / 2); time.sleep(2); shot('19-settings')
     for _ in range(4): adb('shell', 'input', 'swipe', str(W // 2), str(int(H * .8)), str(W // 2), str(int(H * .2)), '300')
     time.sleep(1); shot('20-settings2'); tap('隱私權政策', 2); shot('21-privacy')

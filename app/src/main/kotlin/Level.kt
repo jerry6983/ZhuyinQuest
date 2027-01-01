@@ -397,6 +397,7 @@ private fun SpeakView(step: SpeakStep, ctl: LevelCtl) {
 
     var askParent by remember { mutableStateOf(false) }
     if (askParent) androidx.compose.material3.AlertDialog(
+        containerColor = Color(0xFFFFFEF9),
         onDismissRequest = { askParent = false },
         title = { Text("給爸爸媽媽：要用麥克風") },
         text = {

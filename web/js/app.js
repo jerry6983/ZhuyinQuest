@@ -1,7 +1,7 @@
 // 注音國字大冒險 網頁版：首頁、關卡清單、獎章、設定
 import { h, icon, zt, fit, getJson, setZy, P, pup } from './util.js';
 import { loadVoice, preload, speak, stop, unlock, music, song } from './audio.js';
-import { playLevel, chip, round, big, stars } from './level.js';
+import { playLevel, teacher, chip, round, big, stars } from './level.js';
 
 const root = document.getElementById('app');
 let C, leave = null, redraw = () => {};
@@ -34,17 +34,19 @@ function home() {
   const t = nextTarget(), welcome = C.common.welcome[0], done = P.today() > 0;
   const where = t || { ci: unitsOf(P.grade)[0][0], li: 0 }, ch = C.chapters[where.ci];
   preload('common'); preload(ch.id);
+  const ling = teacher();
   const tag = (i, ic, text, go) => h('button', { class: `tag menu t${i}`, onclick: () => { stop(); go(); } }, icon(ic), h('span', { class: 'fit' }, zt(text)));
   screen(h('div', { class: 'home' },
     h('div', { class: 'blackboard' }, starChip(P.total()), h('span', { class: 'bpmf', 'aria-hidden': 'true' }, 'ㄅㄆㄇㄈ'),
       chip([zt(GN[P.grade]), icon('down')], () => { stop(); list(); }), round('gear', '設定', settings)),
     h('div', { class: 'boss' }, h('div', { class: 'bubble' }, h('div', { class: 'say-text' }, zt(welcome.text)), h('button', { class: 'again', 'aria-label': '聽老師說', onclick: () => speak(welcome.tts) }, icon('voice'))),
-      h('div', { class: 'boss-img' }, pup(h('img', { alt: '柴柴站在講桌後面' }), 'boss'))),
+      h('div', { class: 'boss-img' }, pup(h('img', { alt: '柴柴站在講桌後面' }), 'boss'), ling.el)),
     h('div', { class: 'go' }, h('h1', { class: 'fit' }, zt('注音國字大冒險')),
       h('button', { class: 'start', onclick: () => (t ? play(t.ci, t.li) : list()) }, icon('play_white'), h('span', { class: 'start-text' }, h('span', { class: 'fit big-t' }, zt('開始冒險')),
         h('span', { class: 'fit' }, zt(t ? `第 ${numberOf(t.ci, t.li)} 關 ${ch.levels[t.li].title}` : '全部過關了！')))),
       h('div', { class: 'task' }, zt(done ? '今天任務完成了！' : '今天任務：完成 1 關'), h('div', { class: 'bar' }, h('i', { style: `width:${done ? 100 : 5}%` })), done && icon('star'))),
     h('div', { class: 'desk' }, h('div', { class: 'tags' }, tag(0, 'list', '選關卡', () => list()), tag(1, 'pencil', '練習寫字', () => list(1, 8)), tag(2, 'paper', '考卷挑戰', () => list(1, 9)), tag(3, 'medal', '我的獎章', badges)))), home);
+  leave = ling.stop;
 }
 
 const page = (title, end, body) => h('div', { class: 'page' }, h('div', { class: 'top' }, round('back', '回首頁', home), h('h1', { class: 'chip' }, zt(title)), h('span', { class: 'grow' }), end), body);

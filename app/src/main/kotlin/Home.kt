@@ -161,7 +161,7 @@ private fun Chalkboard(h: Dp) {
     }
 }
 
-/** 講桌後面的柴柴老師，旁邊有說話泡泡 */
+/** 講桌後面的柴柴和鈴鈴老師，上面是老師的說話泡泡 */
 @Composable
 private fun Boss(app: AppState, welcome: Line, modifier: Modifier) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -174,9 +174,14 @@ private fun Boss(app: AppState, welcome: Line, modifier: Modifier) {
         BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).clipToBounds(), contentAlignment = Alignment.BottomCenter) {
             val bh = maxHeight // 裡面的 Box 不能直接用 maxHeight
             val circle = maxOf(maxHeight * 1.08f, maxWidth * 0.9f)
-            val w = minOf(maxWidth * 0.86f, maxHeight * 0.98f)
+            val tall = minOf(maxHeight * 0.99f, maxWidth * 1.06f)
+            val w = tall * 0.58f
+            val tw = tall * TEACHER_RATIO
             Box(Modifier.offset(y = bh * 0.14f).requiredSize(circle).background(C.SunLight, CircleShape))
-            ShibaPic(ShibaMood.Boss, Modifier.offset(y = 4.dp).size(w, w * 1.005f), Alignment.BottomCenter)
+            Box(Modifier.offset(y = 4.dp).size(w + tw * 0.84f, tall)) {
+                ShibaPic(ShibaMood.Boss, Modifier.align(Alignment.BottomStart).size(w, w * 1.005f), Alignment.BottomCenter)
+                Teacher(ShibaMood.Happy, app.voice.speaking, Modifier.align(Alignment.BottomEnd).size(tw, tall))
+            }
         }
     }
 }

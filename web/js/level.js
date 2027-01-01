@@ -10,7 +10,7 @@ export const big = (text, ic, cls, onclick, disabled) => h('button', { class: `b
 export const stars = (n) => h('span', { class: 'stars', role: 'img', 'aria-label': `${n} 顆星` }, [1, 2, 3].map((i) => icon('star', i <= n ? '' : 'off')));
 
 /** 3D 鈴鈴老師：柴柴歡呼她就歡呼，說話時嘴巴會動，答錯了陪小朋友想一想 */
-function teacher() {
+export function teacher() {
   const img = pup(h('img', { alt: '鈴鈴老師' }), 't_idle');
   let mood = '';
   const show = () => { const n = mood === 'star' ? 't_cheer' : document.body.classList.contains('talking') ? 't_talk' : mood === 'shock' ? 't_think' : 't_idle'; if (img.dataset.n !== n) pup(img, n); };
