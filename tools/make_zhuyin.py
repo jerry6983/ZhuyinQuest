@@ -16,7 +16,7 @@ HAN = zy.HAN
 def strings():
     """(介面文字, 題目文字)"""
     found = []
-    for p in glob.glob(SRC + '/*.kt'):
+    for p in glob.glob(SRC + '/*.kt') + glob.glob(ROOT + '/app/src/paid/java/*.kt'):
         if p.endswith('ZyData.kt'):
             continue
         for m in re.finditer(r'"((?:[^"\\]|\\.)*)"', open(p, encoding='utf8').read()):

@@ -44,6 +44,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -125,6 +126,7 @@ fun SettingsScreen(app: AppState, onPro: () -> Unit, onBack: () -> Unit) {
     var current by remember(app.voice.ready) { mutableStateOf(app.voice.currentVoiceName()) }
     var rate by remember { mutableFloatStateOf(app.voice.rate) }
     var confirmReset by remember { mutableStateOf(false) }
+    var doc by remember { mutableStateOf<String?>(null) }
     val sample = app.content.lines("welcome").firstOrNull()?.tts ?: "你好"
 
     Column(Modifier.fillMaxSize().background(C.Cream)) {
@@ -205,7 +207,22 @@ fun SettingsScreen(app: AppState, onPro: () -> Unit, onBack: () -> Unit) {
             Section("學習進度") {
                 BigBtn("清除全部進度", C.Red, size = s(18)) { confirmReset = true }
             }
+            Section("給爸爸媽媽") {
+                SettingRow(R.drawable.ic_lock, "隱私權政策", null) { doc = "privacy" }
+                SettingRow(R.drawable.ic_paper, "素材授權", null) { doc = "licenses" }
+                Text("版本 ${BuildConfig.VERSION_NAME}", color = Pal.Soft, fontSize = s(13))
+            }
             Spacer(Modifier.height(20.dp))
+        }
+    }
+
+    doc?.let { name ->
+        val ctx = LocalContext.current
+        val body = remember(name) { ctx.assets.open("$name.txt").bufferedReader().use { it.readText() } }
+        BackHandler { doc = null }
+        Overlay(onDismiss = { doc = null }) {
+            Text(body, Modifier.fillMaxWidth(), color = Pal.Ink, fontSize = s(15), lineHeight = s(24), style = androidx.compose.ui.text.TextStyle.Default)
+            NoteBtn("關閉", Modifier.fillMaxWidth(), primary = true) { doc = null }
         }
     }
 

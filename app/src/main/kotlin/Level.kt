@@ -395,6 +395,17 @@ private fun SpeakView(step: SpeakStep, ctl: LevelCtl) {
 
     LaunchedEffect(Unit) { ctl.run { ctl.say(step.line) } }
 
+    var askParent by remember { mutableStateOf(false) }
+    if (askParent) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { askParent = false },
+        title = { Text("給爸爸媽媽：要用麥克風") },
+        text = {
+            Text("「唸唸看」會聽小朋友唸得對不對。聲音會交給這台裝置的語音辨識服務（通常是 Google）轉成文字，App 不會錄音存檔，開發者也收不到。\n\n不想使用也可以，選「先不要」就能直接按下一步。")
+        },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = { askParent = false; permission.launch(Manifest.permission.RECORD_AUDIO) }) { Text("我是家長，同意") } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = { askParent = false; denied = true }) { Text("先不要") } },
+    )
+
     StepLayout(
         board = {
             Glyph(step.show, s(116), step.zhuyin, if (good) C.Green else W.Ink)
@@ -411,7 +422,7 @@ private fun SpeakView(step: SpeakStep, ctl: LevelCtl) {
                             if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
                                 startListening()
                             } else {
-                                permission.launch(Manifest.permission.RECORD_AUDIO)
+                                askParent = true
                             }
                         },
                     contentAlignment = Alignment.Center,
@@ -419,7 +430,7 @@ private fun SpeakView(step: SpeakStep, ctl: LevelCtl) {
                     Box(Modifier.size(d(56)).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) { Icon24(R.drawable.ic_mic, d(36)) }
                 }
                 ZText(
-                    if (listening) "老師在聽，請大聲唸出來！" else if (denied) "需要麥克風權限" else "按麥克風，唸給老師聽",
+                    if (listening) "老師在聽，請大聲唸出來！" else if (denied) "沒有開麥克風，請大聲唸一次，再按下一步" else "按麥克風，唸給老師聽",
                     size = s(19), color = W.GreenDark,
                 )
             } else {

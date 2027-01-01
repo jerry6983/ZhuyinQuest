@@ -4,7 +4,7 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-// 封測期間全部免費（開關在 gradle.properties）
+// 封測期間全部免費（開關在 gradle.properties）；true 時不含付款元件，也不要求網路和付款權限
 val betaFree = providers.gradleProperty("betaFree").orNull == "true"
 
 android {
@@ -15,8 +15,9 @@ android {
         applicationId = "com.jerry.zhuyinquest"
         minSdk = 26
         targetSdk = 36
-        versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
-        versionName = "3.0.$versionCode" + if (betaFree) "-beta" else ""
+        // 每次要上傳 Google Play 之前，versionCode 都要加一
+        versionCode = 10
+        versionName = "3.1" + if (betaFree) "-beta" else ""
         buildConfigField("boolean", "BETA_FREE", "$betaFree")
     }
 
@@ -31,8 +32,7 @@ android {
     }
     buildTypes {
         release {
-            isMinifyEnabled = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            isMinifyEnabled = false
         }
     }
     compileOptions {
@@ -40,6 +40,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+    sourceSets["main"].java.srcDir(if (betaFree) "src/free/java" else "src/paid/java")
     buildFeatures { compose = true; buildConfig = true }
     androidResources { noCompress += "mp3" }
 }
@@ -52,6 +53,6 @@ dependencies {
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.ui:ui-tooling-preview")
-    implementation("com.android.billingclient:billing:8.0.0")
+    if (!betaFree) implementation("com.android.billingclient:billing:8.0.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }

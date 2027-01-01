@@ -1,0 +1,52 @@
+# 上架前檢查：在模擬器打開 App、拍商店截圖。只有推到 store-shots 分支時才會跑；結果放在 ui-shots-* 分支
+name: 模擬器檢查
+on: { push: { branches: [store-shots] } }
+permissions: { contents: write }
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy: { fail-fast: false, matrix: { part: [phone, tablet] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: 編譯（封測版、正式版都要編得過）
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug assembleRelease bundleRelease --no-daemon
+          mkdir -p shots
+          APK=app/build/outputs/apk/release/app-release-unsigned.apk
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          $BT/zipalign -f 4 $APK release.apk
+          $BT/apksigner sign --ks app/debug.keystore --ks-pass pass:android --ks-key-alias androiddebugkey --key-pass pass:android release.apk
+          $BT/aapt2 dump badging release.apk | grep -E "^package|permission|Sdk|launchable" > shots/badging.txt
+          ls -la app/build/outputs/bundle/release release.apk >> shots/badging.txt
+          if [ "${{ matrix.part }}" = phone ]; then ./gradlew -PbetaFree=false compileReleaseKotlin --no-daemon && echo "PRO 版編譯成功" >> shots/badging.txt || echo "PRO 版編譯失敗" >> shots/badging.txt; fi
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: ${{ matrix.part == 'tablet' && 'pixel_tablet' || 'pixel_6' }}
+          disable-animations: true
+          ram-size: 4096M
+          heap-size: 512M
+          cores: 4
+          script: adb install -r app/build/outputs/apk/debug/app-debug.apk && timeout 900 python3 ci/shots.py ${{ matrix.part }}
+      - if: always()
+        run: |
+          pip install pillow -q || pip install pillow -q --break-system-packages
+          python3 -c "
+          import glob
+          from PIL import Image
+          for f in glob.glob('shots/*.png'):
+              try: Image.open(f).convert('RGB').save(f[:-3]+'jpg',quality=93)
+              except Exception as e: print(f,e)"
+          rm -f shots/*.png
+          git checkout --orphan ui-shots-${{ matrix.part }} && git rm -rfq --cached . && git add -f shots
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm shots && git push -f origin ui-shots-${{ matrix.part }}
