@@ -1,4 +1,4 @@
-# 注音國字大冒險（com.jerry.zhuyinquest）
+# 注音國字大冒險（com.xiaobenzhang.zhuyin）
 
 - 原生 Android（Kotlin + Compose + 自己寫的 OpenGL 3D 地圖）和網頁版（`web/`）。全程用繁體中文。
 - **封測開關**：`gradle.properties` 的 `betaFree`。`true` = 六個年級全部免費、不含付款元件（`app/src/free`）；`false` = 一年級免費、二到六年級 PRO（`app/src/paid`，商品 `zhuyinquest_lifetime`）。網頁版也看這個開關。
@@ -13,6 +13,7 @@
 - [x] 隱私權政策：https://qijia-app-a.vercel.app/zhuyinquest-privacy.html（檔案在 qijia-app-a 的 public/）
 - [ ] 簽名的 AAB（金鑰由 Jerry 產生和保管）
 - 商店名稱：「小本帳 注音國字大冒險：國小一到六年級」；手機桌面和 App 首頁維持「注音國字大冒險」
-- [x] Play Console 已建立 App（2027-01-01），所有表單和商店圖文都已儲存，還沒送審：內容分級 3+、目標年齡 6–12、資料安全性（錄音：只短暫處理）、不加 AI 標籤、不加入教師認可計畫、不顯示家庭政策徽章
+- 套件名稱：`com.xiaobenzhang.zhuyin`（2027-01-01 從舊名稱改過來）。Play Console 的舊草稿不用，用新名稱重新建立
+- [ ] Play Console 用新套件名稱重新建立 App，照 `store/console-answers.md` 填表
 - [ ] 封閉測試（Alpha）的國家、測試人員由 Jerry 自己設定
 - [ ] 上傳 AAB 到 Alpha、送審（送審前要先問 Jerry）

@@ -1,4 +1,4 @@
-package com.jerry.zhuyinquest
+package com.xiaobenzhang.zhuyin
 
 import android.content.Context
 import android.content.Intent

@@ -1,4 +1,4 @@
-package com.jerry.zhuyinquest
+package com.xiaobenzhang.zhuyin
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background

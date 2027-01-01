@@ -1,4 +1,4 @@
-package com.jerry.zhuyinquest
+package com.xiaobenzhang.zhuyin
 
 import android.Manifest
 import android.content.pm.PackageManager

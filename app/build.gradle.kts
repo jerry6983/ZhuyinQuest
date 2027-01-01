@@ -8,11 +8,11 @@ plugins {
 val betaFree = providers.gradleProperty("betaFree").orNull == "true"
 
 android {
-    namespace = "com.jerry.zhuyinquest"
+    namespace = "com.xiaobenzhang.zhuyin"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.jerry.zhuyinquest"
+        applicationId = "com.xiaobenzhang.zhuyin"
         minSdk = 26
         targetSdk = 36
         // 每次要上傳 Google Play 之前，versionCode 都要加一

@@ -1,4 +1,4 @@
-package com.jerry.zhuyinquest
+package com.xiaobenzhang.zhuyin
 
 import android.opengl.GLES20
 import android.opengl.GLSurfaceView

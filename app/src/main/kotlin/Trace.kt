@@ -1,4 +1,4 @@
-package com.jerry.zhuyinquest
+package com.xiaobenzhang.zhuyin
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing

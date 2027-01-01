@@ -1,4 +1,4 @@
-package com.jerry.zhuyinquest
+package com.xiaobenzhang.zhuyin
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border

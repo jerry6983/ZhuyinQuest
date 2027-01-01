@@ -92,7 +92,7 @@ def main():
     if row:
         lines.append(' '.join(row))
     ph = ',\n'.join(f'        "{w}" to listOf({", ".join(chr(34) + z + chr(34) for z in zs)})' for w, zs in sorted(phrases.items()))
-    kt = f'''package com.jerry.zhuyinquest
+    kt = f'''package com.xiaobenzhang.zhuyin
 
 // 由 tools/make_zhuyin.py 產生，不要手動修改
 object ZyData {{

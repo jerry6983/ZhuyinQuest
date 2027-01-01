@@ -1,7 +1,7 @@
 注音國字大冒險 隱私權政策
 最後更新：2027 年 1 月 1 日
 
-這份說明適用於 Android App「注音國字大冒險」（com.jerry.zhuyinquest），開發者為 Jerry Chi。這是給國小小朋友學注音和國字的 App。
+這份說明適用於 Android App「注音國字大冒險」（com.xiaobenzhang.zhuyin），開發者為 Jerry Chi。這是給國小小朋友學注音和國字的 App。
 
 【我們不收集資料】
 我們不收集、不上傳、不分享任何個人資料。不用註冊，沒有廣告，沒有付費項目，也沒有使用追蹤工具。這個版本的 App 沒有要求網路權限，App 本身不會連上網路。

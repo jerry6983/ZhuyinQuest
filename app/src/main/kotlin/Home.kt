@@ -1,4 +1,4 @@
-package com.jerry.zhuyinquest
+package com.xiaobenzhang.zhuyin
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateDpAsState

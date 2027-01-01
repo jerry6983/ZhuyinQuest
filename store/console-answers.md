@@ -4,7 +4,7 @@
 |---|---|---|
 | 應用程式或遊戲 | 應用程式 | |
 | 免費或付費 | 免費（之後的 PRO 走 App 內購買） | 免費 App 之後不能改成付費下載 |
-| 套件名稱 | com.jerry.zhuyinquest | 上傳後不能改 |
+| 套件名稱 | com.xiaobenzhang.zhuyin | 上傳後不能改 |
 | 隱私權政策 | https://qijia-app-a.vercel.app/zhuyinquest-privacy.html | |
 | 應用程式存取權 | 所有功能都能使用，不用登入 | 沒有帳號 |
 | 廣告 | 沒有廣告 | |

@@ -1,4 +1,4 @@
-package com.jerry.zhuyinquest
+package com.xiaobenzhang.zhuyin
 
 // 由 tools/make_zhuyin.py 產生，不要手動修改
 object ZyData {

@@ -1,6 +1,6 @@
 """模擬器自動操作和截圖：python3 ci/shots.py phone|tablet"""
 import json, os, re, subprocess, sys, time, xml.etree.ElementTree as ET
-PKG = 'com.jerry.zhuyinquest'; part = sys.argv[1]
+PKG = 'com.xiaobenzhang.zhuyin'; part = sys.argv[1]
 def adb(*a): return subprocess.run(['adb', *a], capture_output=True, timeout=60)
 os.makedirs('shots', exist_ok=True); LOG = open('shots/log.txt', 'w')
 def log(*a): print(*a, flush=True); print(*a, file=LOG, flush=True)
