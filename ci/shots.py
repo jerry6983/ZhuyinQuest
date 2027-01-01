@@ -56,7 +56,8 @@ def world():
 def settings():
     start('c2l1'); top = [b for t, b in nodes() if b[1] < H * .15]; b = max(top, key=lambda b: b[2]) if top else None; log('設定鈕', b)
     if b: xy((b[0] + b[2]) / 2, (b[1] + b[3]) / 2); time.sleep(2); shot('19-settings')
-    for _ in range(4): adb('shell', 'input', 'swipe', str(W // 2), str(int(H * .8)), str(W // 2), str(int(H * .2)), '300')
+    tap('老師的聲音', 3)
+    for _ in range(6): adb('shell', 'input', 'swipe', str(W // 2), str(int(H * .8)), str(W // 2), str(int(H * .2)), '300')
     time.sleep(1); shot('20-settings2'); tap('隱私權政策', 2); shot('21-privacy')
 def release():
     """正式簽章的那一種（不能除錯）也要打得開"""
