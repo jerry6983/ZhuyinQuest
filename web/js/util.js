@@ -31,8 +31,10 @@ export const getJson = (p) => fetch(p).then((r) => { if (!r.ok) throw new Error(
 const BOPO = /^[˙ㄅ-ㄩ]+[ˊˇˋ]?$/;
 export const isZhuyin = (t) => BOPO.test(t);
 const PUNCT = '，：。？！、；」』）';
-let ZY = {}, PHRASES = [];
-export function setZy(d) { ZY = d.map; PHRASES = Object.entries(d.phrases).sort((a, b) => b[0].length - a[0].length); }
+let ZY = {}, PHRASES = {}, FIX = {};
+/** map：每個字最常見的讀音；phrases：介面用的多音詞；fix：題目裡哪一句的第幾個字要讀什麼 */
+export function setZy(d) { ZY = d.map; PHRASES = d.phrases; FIX = d.fix; }
+const fixOf = (t) => FIX[t] && Object.fromEntries(FIX[t].split(' ').map((x) => { const n = x.match(/^\d+/)[0]; return [n, x.slice(n.length)]; }));
 
 /** 國字旁邊的小注音，和國字上下切齊 */
 function charBox(ch, zy) {
@@ -44,8 +46,9 @@ function charBox(ch, zy) {
     tone && h('i', { class: 'tone', style: `top:${top + 1.2 * (syms.length - 1) - 0.36}em` }, tone)));
 }
 
-/** 附注音的文字；「」裡是題目要考的字，不標注音 */
-export function zt(text, cls = '') {
+/** 附注音的文字；「」裡是題目要考的字，不標注音（quoted：讀文章時照標）；＿ 是空格 */
+export function zt(text, cls = '', quoted = false) {
+  const fix = fixOf(text);
   const box = h('span', { class: 'zt ' + cls });
   let buf = '', quote = 0;
   const flush = () => {
@@ -59,9 +62,11 @@ export function zt(text, cls = '') {
     const c = text[i];
     if (c === '「') quote++;
     if (c === '」') quote = Math.max(0, quote - 1);
-    const p = !quote && PHRASES.find(([w]) => text.startsWith(w, i));
-    if (p) { flush(); [...p[0]].forEach((x, k) => box.append(charBox(x, p[1][k]))); i += p[0].length; continue; }
-    if (!quote && ZY[c]) { flush(); box.append(charBox(c, ZY[c])); } else buf += c;
+    const on = quoted || !quote, w = text.slice(i, i + 2), p = on && !fix && PHRASES[w];
+    if (c === '＿') { flush(); box.append(h('span', { class: 'zc' }, h('span', { class: 'blank' }))); i++; continue; }
+    if (p) { flush(); [...w].forEach((x, k) => box.append(charBox(x, p[k]))); i += 2; continue; }
+    const z = on && (fix?.[i] || ZY[c]);
+    if (z) { flush(); box.append(charBox(c, z)); } else buf += c;
     i++;
   }
   flush();
@@ -102,13 +107,14 @@ export function fit(root = document) {
 
 // ── 進度（存在這台裝置的瀏覽器） ──
 const KEY = 'zhuyinquest.v1';
-const D = { stars: {}, zhuyin: true, music: true, day: '', count: 0, streak: 0, best: 0 };
+const D = { stars: {}, zhuyin: true, music: true, day: '', count: 0, streak: 0, best: 0, grade: 1 };
 try { Object.assign(D, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { /* 不能存就只記在這一次 */ }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(D)); } catch { /* 同上 */ } };
 const day = (off = 0) => { const d = new Date(); d.setDate(d.getDate() + off); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
 export const P = {
   get zhuyin() { return D.zhuyin; }, set zhuyin(v) { D.zhuyin = v; save(); },
   get music() { return D.music; }, set music(v) { D.music = v; save(); },
+  get grade() { return D.grade; }, set grade(v) { D.grade = v; save(); },
   stars: (id) => D.stars[id] || 0,
   unlocked: (ch, li) => !!ch.open || li === 0 || P.stars(ch.levels[li - 1].id) > 0,
   total: () => Object.values(D.stars).reduce((a, b) => a + b, 0),
@@ -122,3 +128,15 @@ export const P = {
   },
   reset() { Object.assign(D, { stars: {}, day: '', count: 0, streak: 0, best: 0 }); save(); },
 };
+
+/** 3D 柴柴：先放第一格，會動的圖載好再換上（系統設定「減少動態效果」時就只放第一格） */
+const moving = {};
+export function pup(img, n) {
+  img.dataset.n = n;
+  if (moving[n]?.ok) { img.src = `img/${n}.webp`; return img; }
+  img.src = `img/still_${n}.webp`;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return img;
+  moving[n] ??= { wait: new Promise((res) => { const a = new Image(); a.onload = () => { moving[n].ok = true; res(); }; a.src = `img/${n}.webp`; }) };
+  moving[n].wait.then(() => { if (img.dataset.n === n) img.src = `img/${n}.webp`; });
+  return img;
+}

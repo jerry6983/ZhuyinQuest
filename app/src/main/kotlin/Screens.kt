@@ -48,7 +48,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
-/** 畫面：0 首頁、1 地圖、2 關卡、3 設定 */
+/** 畫面：0 首頁、1 地圖或選關卡、2 關卡、3 設定、4 獎章、5 PRO 解鎖 */
 @Composable
 fun App(app: AppState) {
     val cfg = LocalConfiguration.current
@@ -57,15 +57,17 @@ fun App(app: AppState) {
     var chapterIdx by rememberSaveable { mutableIntStateOf(0) }
     var levelIdx by rememberSaveable { mutableIntStateOf(0) }
     var refresh by remember { mutableIntStateOf(0) }
-    var listMode by rememberSaveable { mutableStateOf(false) }
+    var listMode by rememberSaveable { mutableStateOf(true) }
 
     BackHandler(enabled = screen != 0) {
         app.voice.stop(); app.ear.cancel()
-        screen = if (screen == 2) 1 else 0
+        screen = if (screen == 2 || screen == 5) 1 else 0
         refresh++
     }
 
-    val goPlay = { c: Int, l: Int -> chapterIdx = c; levelIdx = l; screen = 2 }
+    val goPlay = { c: Int, l: Int ->
+        if (app.canPlay(app.content.chapters[c].grade)) { chapterIdx = c; levelIdx = l; screen = 2 } else { listMode = true; screen = 5 }
+    }
     CompositionLocalProvider(
         LocalScale provides scale,
         LocalZhuyin provides app.zhuyinOn,
@@ -74,7 +76,7 @@ fun App(app: AppState) {
         Box(
             Modifier
                 .fillMaxSize()
-                .background(C.Board)
+                .background(if (screen == 2 || screen == 5 || screen == 1 && listMode) W.Paper else C.Board)
                 .systemBarsPadding(),
         ) {
             when (screen) {
@@ -85,134 +87,40 @@ fun App(app: AppState) {
                     onList = { listMode = true; screen = 1 },
                     onBadges = { screen = 4 },
                     onSettings = { screen = 3 },
-                    onChapter = { ci ->
-                        app.world.refresh()
-                        app.world.chapterTarget(ci)?.let { app.world.jumpTo(it.ci, it.li) }
-                        listMode = false
-                        screen = 1
-                    },
+                    onPro = { listMode = true; screen = 5 },
                 )
                 4 -> BadgeScreen(app, onBack = { screen = 0 })
                 1 -> if (listMode) {
-                    MapScreen(app, refresh, onBack = { screen = 0 }, onWorld = { listMode = false }, onPlay = goPlay)
+                    GradeScreen(app, refresh, onBack = { screen = 0 }, onWorld = { listMode = false }, onPro = { screen = 5 }, onPlay = goPlay)
                 } else {
                     WorldScreen(app, refresh, onHome = { screen = 0 }, onList = { listMode = true }, onPlay = goPlay)
                 }
                 2 -> {
                     val chapter = app.content.chapters[chapterIdx]
-                    val hasNext = levelIdx + 1 < chapter.levels.size
+                    val inGrade = app.content.ofGrade(chapter.grade).map { it.index }
+                    // 這個單元玩完，接下一個單元
+                    val next = when {
+                        levelIdx + 1 < chapter.levels.size -> chapterIdx to levelIdx + 1
+                        chapterIdx + 1 in inGrade -> chapterIdx + 1 to 0
+                        else -> null
+                    }
                     androidx.compose.runtime.key(chapterIdx, levelIdx) {
                         LevelScreen(
-                            app, chapter, levelIdx,
+                            app, chapter, levelIdx, number = inGrade.indexOf(chapterIdx) * 5 + levelIdx + 1,
                             onExit = { app.world.jumpTo(chapterIdx, levelIdx); screen = 1; refresh++ },
-                            onNextLevel = if (hasNext) ({ levelIdx += 1 }) else null,
+                            onNextLevel = next?.let { (c, l) -> { chapterIdx = c; levelIdx = l } },
                         )
                     }
                 }
-                else -> SettingsScreen(app, onBack = { screen = 0 })
-            }
-        }
-    }
-}
-
-/** 關卡清單：每一站一張卡片，關卡是價格牌 */
-@Composable
-fun MapScreen(app: AppState, refresh: Int, onBack: () -> Unit, onWorld: () -> Unit, onPlay: (Int, Int) -> Unit) {
-    val cfg = LocalConfiguration.current
-    val perRow = when {
-        cfg.screenWidthDp >= 900 -> 6
-        cfg.screenWidthDp >= 600 -> 4
-        else -> 3
-    }
-    val total = remember(refresh) { app.progress.total(app.content) }
-    Column(Modifier.fillMaxSize().background(C.Cream)) {
-        PageBar("關卡清單", onBack) {
-            StarChip(total, if (isNarrow()) null else app.content.chapters.sumOf { it.levels.size } * 3)
-            if (isNarrow()) RoundChip(R.drawable.ic_map, onWorld) else Chip(onClick = onWorld) { Icon24(R.drawable.ic_map, d(24)); ZText("冒險地圖", size = s(17)) }
-        }
-        LazyColumn(
-            Modifier.fillMaxSize(),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            items(app.content.chapters.size) { ci ->
-                val ch = app.content.chapters[ci]
-                Column(
-                    Modifier
-                        .widthIn(max = d(820))
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(26.dp))
-                        .background(C.Line)
-                        .padding(bottom = 6.dp)
-                        .clip(RoundedCornerShape(26.dp))
-                        .background(C.Card)
-                        .border(3.dp, C.Frame, RoundedCornerShape(26.dp)),
-                ) {
-                    Row(
-                        Modifier.fillMaxWidth().background(C.Board).padding(horizontal = 18.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Text(ch.emoji, fontSize = s(34))
-                        Column(Modifier.weight(1f)) {
-                            ZText("第${ci + 1}站 ${ch.title}", size = s(22), color = C.Chalk, center = false)
-                            Text(ch.subtitle, color = Color.White.copy(alpha = 0.85f), fontSize = s(14), style = BaseText)
-                        }
-                        val got = ch.levels.sumOf { app.progress.stars(it.id) + 0 * refresh }
-                        Row(
-                            Modifier.clip(CircleShape).background(Color.White).padding(horizontal = 12.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Icon24(R.drawable.ic_star, d(20))
-                            Text("$got/${ch.levels.size * 3}", color = C.Ink, fontSize = s(16), style = BaseText)
-                        }
-                    }
-                    Column(Modifier.padding(horizontal = 14.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                        ch.levels.indices.chunked(perRow).forEach { row ->
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                                row.forEach { li ->
-                                    LevelNode(
-                                        number = li + 1,
-                                        title = ch.levels[li].title,
-                                        stars = app.progress.stars(ch.levels[li].id),
-                                        unlocked = app.progress.unlocked(ch, li),
-                                        modifier = Modifier.weight(1f),
-                                    ) { onPlay(ci, li) }
-                                }
-                                repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
-                            }
-                        }
-                    }
-                }
+                5 -> ProScreen(app, onBack = { screen = 1; refresh++ })
+                else -> SettingsScreen(app, onPro = { listMode = true; screen = 5 }, onBack = { screen = 0 })
             }
         }
     }
 }
 
 @Composable
-private fun LevelNode(
-    number: Int,
-    title: String,
-    stars: Int,
-    unlocked: Boolean,
-    modifier: Modifier,
-    onClick: () -> Unit,
-) {
-    PriceTag(
-        number - 1, modifier, height = d(118),
-        color = if (unlocked) C.Tags[(number - 1) % 4] else Color(0xFFD8C7A8),
-        enabled = unlocked, onClick = onClick,
-    ) {
-        if (unlocked) Text("$number", color = C.Ink, fontSize = s(30), style = BaseText, lineHeight = s(30))
-        else Icon24(R.drawable.ic_lock, d(30))
-        FitZText(title, s(14), Modifier.fillMaxWidth(), color = if (unlocked) C.Ink else C.Brown)
-        Stars(stars, s(16))
-    }
-}
-
-@Composable
-fun SettingsScreen(app: AppState, onBack: () -> Unit) {
+fun SettingsScreen(app: AppState, onPro: () -> Unit, onBack: () -> Unit) {
     val voices = remember(app.voice.ready) { app.voice.taiwanVoices() }
     var current by remember(app.voice.ready) { mutableStateOf(app.voice.currentVoiceName()) }
     var rate by remember { mutableFloatStateOf(app.voice.rate) }
@@ -287,6 +195,10 @@ fun SettingsScreen(app: AppState, onBack: () -> Unit) {
                     if (app.ear.available()) "可以使用（小朋友唸的時候需要麥克風權限）" else "這台裝置沒有語音辨識，「唸唸看」的題目會直接出現「下一步」",
                     color = Pal.Ink, fontSize = s(15),
                 )
+            }
+            Section("PRO 版") {
+                Text(if (app.shop.pro) "已解鎖二到六年級。" else "一年級免費；二到六年級要解鎖 PRO 版。", color = Pal.Ink, fontSize = s(15))
+                BigBtn("看 PRO 版", C.Green, size = s(18), onClick = onPro)
             }
             Section("學習進度") {
                 BigBtn("清除全部進度", C.Red, size = s(18)) { confirmReset = true }

@@ -30,6 +30,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -103,12 +105,12 @@ class LevelCtl(
 
     fun mistake() = onMistake()
 
-    // 柴柴的表情：答對開心、答錯驚訝，過一下會變回原本的笑臉
-    var shiba by mutableStateOf(R.drawable.pic_shiba_teacher)
+    // 柴柴的動作：答對歡呼、答錯一起想，過一下會變回老師
+    var shiba by mutableStateOf(ShibaMood.Teach)
     var shibaStamp by mutableIntStateOf(0)
         private set
 
-    fun react(face: Int) {
+    fun react(face: ShibaMood) {
         shiba = face
         shibaStamp++
     }
@@ -122,17 +124,16 @@ fun ShibaBuddy(ctl: LevelCtl, width: androidx.compose.ui.unit.Dp) {
         bounce.snapTo(1.12f)
         bounce.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.35f, stiffness = 300f))
         delay(1400)
-        ctl.shiba = R.drawable.pic_shiba_teacher
+        ctl.shiba = ShibaMood.Teach
     }
-    Image(
-        painterResource(ctl.shiba), contentDescription = "柴柴",
-        modifier = Modifier
-            .size(width, width * 1.15f)
-            .graphicsLayer {
-                scaleX = bounce.value; scaleY = bounce.value
-                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
-            },
-    )
+    // 三個動作輪流播，換的時候淡入淡出
+    androidx.compose.animation.Crossfade(
+        ctl.shiba, label = "shiba", animationSpec = androidx.compose.animation.core.tween(140),
+        modifier = Modifier.size(width, width * 1.15f).graphicsLayer {
+            scaleX = bounce.value; scaleY = bounce.value
+            transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
+        },
+    ) { mood -> ShibaPic(mood, Modifier.fillMaxSize(), Alignment.BottomCenter) }
 }
 
 /** 每個步驟把「黑板上的內容」和「講桌上的按鈕」交給關卡畫面擺放 */
@@ -145,6 +146,7 @@ fun LevelScreen(
     app: AppState,
     chapter: Chapter,
     levelIndex: Int,
+    number: Int,
     onExit: () -> Unit,
     onNextLevel: (() -> Unit)?,
 ) {
@@ -158,6 +160,12 @@ fun LevelScreen(
     val ctl = remember(round) {
         LevelCtl(app, talker, { bubble = it }, { idx++ }, { mistakes++ })
     }
+    var article by remember { mutableStateOf<ReadStep?>(null) }
+    BackHandler(enabled = article != null) { article = null }
+    DisposableEffect(Unit) {
+        app.sound.lesson(true)
+        onDispose { app.sound.lesson(false) }
+    }
 
     val cfg = LocalConfiguration.current
     val landscape = cfg.screenWidthDp > cfg.screenHeightDp
@@ -167,74 +175,87 @@ fun LevelScreen(
 
     val frame: StepFrame = { board, desk ->
         if (landscape) {
-            Column(Modifier.fillMaxSize()) {
-                Row(
-                    Modifier.weight(1f).fillMaxWidth().padding(start = d(18), end = d(18), bottom = d(12)),
-                    horizontalArrangement = Arrangement.spacedBy(d(18)),
-                ) {
-                    Board(Modifier.weight(1.2f).fillMaxHeight()) {
-                        BoardContent(board)
-                    }
-                    Column(Modifier.weight(0.8f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
-                        SpeechBubble(bubble.text, Modifier.fillMaxWidth(), tailDown = true, onReplay = replay)
-                        Spacer(Modifier.weight(1f))
-                        Row(verticalAlignment = Alignment.Bottom) {
-                            Teacher(d(96), app.voice.speaking)
-                            ShibaBuddy(ctl, d(190))
+            Row(
+                Modifier.fillMaxSize().padding(start = d(18), end = d(18), bottom = d(16)),
+                horizontalArrangement = Arrangement.spacedBy(d(20)),
+            ) {
+                // 左邊：說話框、鈴鈴老師和柴柴
+                Column(Modifier.weight(0.72f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    NoteBubble(bubble.text, onReplay = replay)
+                    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
+                        // 老師比柴柴高一截；圖的兩側有留白，所以稍微疊在一起
+                        val tall = minOf(maxWidth * 1.14f, maxHeight)
+                        val w = tall * 0.5f
+                        Box(Modifier.size(minOf(maxWidth, tall * TEACHER_RATIO + w * 0.86f), tall)) {
+                            Teacher(ctl.shiba, app.voice.speaking, Modifier.align(Alignment.BottomStart).size(tall * TEACHER_RATIO, tall))
+                            Box(Modifier.align(Alignment.BottomEnd)) { ShibaBuddy(ctl, w) }
                         }
                     }
                 }
-                Desk { Box(Modifier.fillMaxWidth().padding(horizontal = d(18), vertical = d(14)), contentAlignment = Alignment.Center) { desk() } }
+                // 右邊：題目和答案
+                Column(Modifier.weight(1.28f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(d(14))) {
+                    NoteCard(Modifier.weight(1f).fillMaxWidth()) { BoardContent(board) }
+                    desk()
+                }
             }
         } else {
-            Column(Modifier.fillMaxSize()) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.Bottom) {
-                    ShibaBuddy(ctl, d(78))
-                    SpeechBubble(bubble.text, Modifier.weight(1f).padding(bottom = 8.dp), onReplay = replay)
+            Column(Modifier.fillMaxSize().padding(horizontal = d(16)).padding(bottom = d(18)), verticalArrangement = Arrangement.spacedBy(d(12))) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(d(8))) {
+                    ShibaBuddy(ctl, d(84))
+                    NoteBubble(bubble.text, Modifier.weight(1f), replay)
                 }
-                Board(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
-                    BoardContent(board)
-                }
-                Desk { Box(Modifier.fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) { desk() } }
+                NoteCard(Modifier.weight(1f).fillMaxWidth()) { BoardContent(board) }
+                desk()
             }
         }
     }
 
-    Column(Modifier.fillMaxSize().background(C.Cream)) {
-        // 上方：離開、進度、關卡名稱
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = d(18), vertical = d(12)),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            RoundChip(R.drawable.ic_close) {
-                talker.cancel(); app.ear.cancel(); app.voice.stop(); onExit()
-            }
-            Segments(idx.coerceAtMost(total), total, Modifier.weight(1f))
-            Chip { ZText("${chapter.short} 第${levelIndex + 1}關", size = s(17)) }
-        }
-        CompositionLocalProvider(LocalFrame provides frame) {
-            Box(Modifier.weight(1f).fillMaxWidth()) {
-                if (step == null) {
-                    ResultView(app, chapter, level, mistakes, ctl,
-                        onMap = onExit,
-                        onAgain = {
-                            idx = 0; mistakes = 0; round++
-                            bubble = level.steps.first().line
-                        },
-                        onNextLevel = onNextLevel,
-                    )
-                } else {
-                    key(round, idx) {
-                        when (step) {
-                            is SayStep -> SayView(step, chapter, ctl)
-                            is CardStep -> CardView(step, ctl)
-                            is SpeakStep -> SpeakView(step, ctl)
-                            is PickStep -> PickView(step, ctl)
-                            is TraceStep -> TraceView(step, ctl)
-                            is ReadStep -> ReadView(step, ctl)
+    // 四年級以上和課本一樣，課文不標注音（設定關掉注音時全部不標）
+    CompositionLocalProvider(LocalZhuyin provides (app.zhuyinOn && chapter.grade <= 3)) {
+        Box(Modifier.fillMaxSize().paper()) {
+            Column(Modifier.fillMaxSize()) {
+                // 上方：離開、進度、第幾關
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = d(16), vertical = d(12)),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(d(14)),
+                ) {
+                    SquareBtn(R.drawable.ic_close) {
+                        talker.cancel(); app.ear.cancel(); app.voice.stop(); onExit()
+                    }
+                    Ticks(idx.coerceAtMost(total), total, Modifier.weight(1f))
+                    Text("第 $number 關", fontSize = s(18), color = W.GreenDark, style = BaseText)
+                }
+                CompositionLocalProvider(LocalFrame provides frame) {
+                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                        if (step == null) {
+                            ResultView(app, level, mistakes, ctl,
+                                onMap = onExit,
+                                onAgain = {
+                                    idx = 0; mistakes = 0; round++
+                                    bubble = level.steps.first().line
+                                },
+                                onNextLevel = onNextLevel,
+                            )
+                        } else {
+                            key(round, idx) {
+                                when (step) {
+                                    is SayStep -> SayView(step, chapter, level, ctl)
+                                    is CardStep -> CardView(step, ctl)
+                                    is SpeakStep -> SpeakView(step, ctl)
+                                    is PickStep -> PickView(step, ctl) { article = level.steps.filterIsInstance<ReadStep>().firstOrNull() }
+                                    is TraceStep -> TraceView(step, ctl)
+                                    is ReadStep -> ReadView(step, ctl)
+                                }
+                            }
                         }
                     }
+                }
+            }
+            article?.let { a ->
+                Overlay(onDismiss = { article = null }) {
+                    Article(a)
+                    NoteBtn("回到題目", Modifier.fillMaxWidth(), R.drawable.ic_back, primary = true) { article = null }
                 }
             }
         }
@@ -246,7 +267,7 @@ fun LevelScreen(
 @Composable
 private fun StepLayout(board: @Composable ColumnScope.() -> Unit, desk: @Composable () -> Unit) = LocalFrame.current(board, desk)
 
-/** 黑板裡面可以用的高度（寫字板用來決定大小） */
+/** 題目紙卡裡面可以用的高度（寫字板用來決定大小） */
 private val LocalBoardHeight = staticCompositionLocalOf { 400.dp }
 
 @Composable
@@ -264,42 +285,42 @@ private fun BoardContent(board: @Composable ColumnScope.() -> Unit) {
     }
 }
 
-/** 講桌上一排按鈕 */
+/** 下面一排按鈕 */
 @Composable
 private fun DeskRow(content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
     Row(
-        Modifier.widthIn(max = d(760)).fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(d(14), Alignment.CenterHorizontally),
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(d(12), Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
         content = content,
     )
 }
 
-/** 黑板上的白色小按鈕（再聽一次） */
+/** 紙卡上的小按鈕（再聽一次） */
 @Composable
-private fun ChalkButton(label: String, onClick: () -> Unit) {
+private fun SmallBtn(label: String, icon: Int = R.drawable.ic_voice, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(50)
     Row(
-        Modifier.raised(Color.White, C.BoardDark, RoundedCornerShape(50), 5.dp, onClick = onClick).padding(start = 12.dp, end = 18.dp, top = 6.dp, bottom = 6.dp),
+        Modifier.heightIn(min = 48.dp).clip(shape).background(Color(0xFFFFF3C7)).border(1.5.dp, Color(0xFFD6B64E), shape).clickable(onClick = onClick)
+            .padding(start = 12.dp, end = 18.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Icon24(R.drawable.ic_voice, d(26))
-        ZText(label, size = s(19))
+        Icon24(icon, d(24))
+        ZText(label, size = s(18), color = W.Ink)
     }
 }
 
 @Composable
-private fun SayView(step: SayStep, chapter: Chapter, ctl: LevelCtl) {
+private fun SayView(step: SayStep, chapter: Chapter, level: Level, ctl: LevelCtl) {
     LaunchedEffect(Unit) { ctl.run { ctl.say(step.line) } }
     StepLayout(
         board = {
-            Box(
-                Modifier.size(d(170)).clip(CircleShape).background(C.BoardDark),
-                contentAlignment = Alignment.Center,
-            ) { Text(chapter.emoji, fontSize = s(92)) }
-            ZText(chapter.title, size = s(30), color = C.Chalk)
+            Box(Modifier.size(d(150)).clip(CircleShape).background(W.Mint2), contentAlignment = Alignment.Center) { Text(chapter.emoji, fontSize = s(82)) }
+            ZText(chapter.title, size = s(22), color = W.GreenDark)
+            ZText(level.title, size = s(32), color = W.Ink)
         },
-        desk = { DeskRow { BigBtn("下一步", C.Green, Modifier.widthIn(min = d(260)), icon = R.drawable.ic_next) { ctl.next() } } },
+        desk = { DeskRow { NoteBtn("下一步", Modifier.weight(1f), R.drawable.ic_next, primary = true) { ctl.next() } } },
     )
 }
 
@@ -308,23 +329,22 @@ private fun CardView(step: CardStep, ctl: LevelCtl) {
     LaunchedEffect(Unit) { ctl.run { ctl.say(step.line) } }
     StepLayout(
         board = {
-            step.sub?.let { Text(it, fontSize = s(22), color = C.Chalk, style = BaseText) }
-            CreamCard(Modifier.widthIn(min = d(220), max = d(440))) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Glyph(step.main, s(120), step.zhuyin)
-                    if (step.emoji != null || step.word != null) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            step.emoji?.let { Text(it, fontSize = s(46)) }
-                            step.word?.let { Text(it, fontSize = s(32), color = C.Ink, style = BaseText) }
-                        }
-                    }
+            step.sub?.let { Text(it, fontSize = s(22), color = W.GreenDark, style = BaseText) }
+            Glyph(step.main, s(124), step.zhuyin, W.Ink)
+            if (step.emoji != null || step.word != null) {
+                Row(
+                    Modifier.clip(RoundedCornerShape(50)).background(W.Mint2).padding(horizontal = d(20), vertical = d(6)),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    step.emoji?.let { Text(it, fontSize = s(40)) }
+                    step.word?.let { ZText(it, size = s(30), color = W.Ink) }
                 }
             }
         },
         desk = {
             DeskRow {
-                BigBtn("再聽一次", C.Blue, Modifier.weight(1f), icon = R.drawable.ic_voice) { ctl.run { ctl.say(step.line) } }
-                BigBtn("下一步", C.Green, Modifier.weight(1f), icon = R.drawable.ic_next) { ctl.next() }
+                NoteBtn("再聽一次", Modifier.weight(1f), R.drawable.ic_voice) { ctl.run { ctl.say(step.line) } }
+                NoteBtn("下一步", Modifier.weight(1f), R.drawable.ic_next, primary = true) { ctl.next() }
             }
         },
     )
@@ -350,12 +370,12 @@ private fun SpeakView(step: SpeakStep, ctl: LevelCtl) {
             heard = results.firstOrNull().orEmpty()
             if (Ear.matches(results, step.accept, step.lenient)) {
                 good = true
-                ctl.react(R.drawable.pic_shiba_star)
+                ctl.react(ShibaMood.Cheer)
                 app.sound.correct()
                 ctl.run { ctl.say("speakGood") }
             } else {
                 attempts++
-                ctl.react(R.drawable.pic_shiba_shock)
+                ctl.react(ShibaMood.Think)
                 if (attempts >= 2) {
                     // 示範一次，但還是要小朋友自己唸對才能繼續
                     ctl.run { ctl.say("speakGiveUp"); delay(200); ctl.sound(step.model) }
@@ -377,11 +397,9 @@ private fun SpeakView(step: SpeakStep, ctl: LevelCtl) {
 
     StepLayout(
         board = {
-            CreamCard(Modifier.widthIn(min = d(200))) {
-                Glyph(step.show, s(116), step.zhuyin, if (good) C.Green else C.Ink)
-            }
+            Glyph(step.show, s(116), step.zhuyin, if (good) C.Green else W.Ink)
             if (!available) {
-                ZText("這台裝置沒有語音辨識，請按「下一步」繼續", size = s(18), color = C.Chalk)
+                ZText("這台裝置沒有語音辨識，請按「下一步」繼續", size = s(18), color = W.GreenDark)
             } else if (!good) {
                 val listening = app.ear.listening
                 val pulse by animateFloatAsState(if (listening) 1f + app.ear.level * 0.25f else 1f, label = "mic")
@@ -389,7 +407,7 @@ private fun SpeakView(step: SpeakStep, ctl: LevelCtl) {
                     Modifier
                         .scale(pulse)
                         .size(d(92))
-                        .raised(if (listening) C.RedDark else C.Red, C.BoardDark, CircleShape, 6.dp, enabled = !listening) {
+                        .raised(if (listening) C.RedDark else W.Red, C.RedDark, CircleShape, 6.dp, enabled = !listening) {
                             if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
                                 startListening()
                             } else {
@@ -402,26 +420,26 @@ private fun SpeakView(step: SpeakStep, ctl: LevelCtl) {
                 }
                 ZText(
                     if (listening) "老師在聽，請大聲唸出來！" else if (denied) "需要麥克風權限" else "按麥克風，唸給老師聽",
-                    size = s(19), color = C.Chalk,
+                    size = s(19), color = W.GreenDark,
                 )
             } else {
-                ZText("唸對了！", size = s(26), color = C.Chalk)
+                ZText("唸對了！", size = s(26), color = C.Green)
             }
             heard?.takeIf { it.isNotEmpty() }?.let {
-                Text("老師聽到：「$it」", color = Color.White.copy(alpha = 0.8f), fontSize = s(16), style = BaseText)
+                Text("老師聽到：「$it」", color = W.OffText, fontSize = s(16), style = BaseText)
             }
         },
         desk = {
             DeskRow {
-                BigBtn("聽老師唸", C.Blue, Modifier.weight(1f), icon = R.drawable.ic_voice) { ctl.run { ctl.sound(step.model) } }
-                BigBtn("下一步", C.Green, Modifier.weight(1f), icon = R.drawable.ic_next, enabled = good || !available || denied) { ctl.next() }
+                NoteBtn("聽老師唸", Modifier.weight(1f), R.drawable.ic_voice) { ctl.run { ctl.sound(step.model) } }
+                NoteBtn("下一步", Modifier.weight(1f), R.drawable.ic_next, primary = true, enabled = good || !available || denied) { ctl.next() }
             }
         },
     )
 }
 
 @Composable
-private fun PickView(step: PickStep, ctl: LevelCtl) {
+private fun PickView(step: PickStep, ctl: LevelCtl, onArticle: () -> Unit) {
     val app = ctl.app
     val options = remember { step.options.shuffled() }
     val wrong = remember { mutableStateListOf<String>() }
@@ -437,74 +455,91 @@ private fun PickView(step: PickStep, ctl: LevelCtl) {
     StepLayout(
         board = {
             val show = step.show
-            val longShow = show != null && (show.length > 8 || show.contains(' ') && show.length > 5)
-            if (show != null || step.emoji != null) {
-                CreamCard(Modifier.widthIn(min = d(200), max = d(640))) {
-                    if (longShow) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            step.emoji?.let { Text(it, fontSize = s(56)) }
-                            SentenceText(show!!)
-                        }
-                    } else {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            step.emoji?.let { Text(it, fontSize = s(64)) }
-                            show?.let {
-                                if (isZhuyin(it)) ZhuyinVertical(it, s(50)) else SentenceText(it, s(44))
-                            }
+            // 選注音的題目，題目上的字不能標注音（會變成給答案）
+            val plain = options.any { isZhuyin(it.replace(" ", "")) }
+            CompositionLocalProvider(LocalZhuyin provides (LocalZhuyin.current && !plain)) {
+                val han = show != null && show.any { it in '\u4e00'..'\u9fff' }
+                val long = show != null && show.length > 6
+                if (show != null || step.emoji != null) {
+                    val body: @Composable () -> Unit = {
+                        if (show != null) when {
+                            isZhuyin(show) -> ZhuyinVertical(show, s(56), W.Ink)
+                            han -> ZText(show, size = if (show.length > 24) s(25) else if (long) s(30) else if (show.length == 1) s(110) else s(48), color = W.Ink)
+                            else -> SentenceText(show, if (long || show.contains(' ') && show.length > 5) s(28) else s(44))
                         }
                     }
+                    if (long) {
+                        step.emoji?.let { Text(it, fontSize = s(52)) }
+                        body()
+                    } else {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            step.emoji?.let { Text(it, fontSize = s(62)) }
+                            body()
+                        }
+                    }
+                } else {
+                    Icon24(R.drawable.ic_voice, d(96))
                 }
-            } else {
-                Text("？", color = C.Sun, fontSize = s(110), style = BaseText)
             }
             val snd = step.sound
             val hint = step.hint
-            if (snd != null || hint != null) {
+            if (snd != null || hint != null || step.ref) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (snd != null) ChalkButton("再聽一次") { ctl.run { ctl.sound(snd) } }
-                    if (hint != null) ChalkButton("唸給我聽") { ctl.run { ctl.sound(hint) } }
+                    if (snd != null) SmallBtn("再聽一次") { ctl.run { ctl.sound(snd) } }
+                    if (hint != null) SmallBtn("唸給我聽") { ctl.run { ctl.sound(hint) } }
+                    if (step.ref) SmallBtn("看文章", R.drawable.ic_book, onArticle)
                 }
             }
         },
         desk = {
-            DeskRow {
-                options.forEachIndexed { i, opt ->
-                    val isWrong = opt in wrong
-                    val isRight = solved && opt == step.answer
-                    val phrase = opt.contains(' ') || opt.length > 3 && !isZhuyin(opt)
-                    PriceTag(
-                        i,
-                        Modifier.weight(1f).widthIn(max = if (phrase) d(260) else d(190)).alpha(if (isWrong) 0.55f else 1f),
-                        height = d(118),
-                        color = when {
-                            isRight -> Color(0xFF8FD776)
-                            isWrong -> Color(0xFFD8C7A8)
-                            else -> C.Tags[i % 4]
-                        },
-                        enabled = !solved && !isWrong,
-                        onClick = {
-                            if (opt == step.answer) {
-                                solved = true
-                                ctl.react(R.drawable.pic_shiba_star)
-                                app.sound.correct()
-                                ctl.run {
-                                    ctl.say("praise")
-                                    delay(250)
-                                    ctl.next()
-                                }
-                            } else {
-                                wrong.add(opt)
-                                ctl.react(R.drawable.pic_shiba_shock)
-                                ctl.mistake()
-                                app.sound.wrong()
-                                ctl.run {
-                                    ctl.say("wrong")
-                                    step.sound?.let { delay(200); ctl.sound(it) }
+            // 長的答案一列一個，短的排在一起
+            val phrase = options.any { it.contains(' ') || !isZhuyin(it) && it.length > 1 }
+            val rows = when {
+                options.any { it.length > 7 && !isZhuyin(it) } || phrase && isNarrow() && options.any { it.length > 3 } -> options.chunked(1)
+                options.size == 4 && isNarrow() -> options.chunked(2)
+                else -> listOf(options)
+            }
+            val low = LocalConfiguration.current.screenHeightDp < 480 // 橫拿的手機
+            val h = if (low) (if (rows.size == 1) 72.dp else 48.dp) else if (rows.size == 1) d(104) else if (rows[0].size == 1) d(62) else d(84)
+            Column(verticalArrangement = Arrangement.spacedBy(d(10))) {
+                rows.forEach { row ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(d(12))) {
+                        row.forEach { opt ->
+                            val isWrong = opt in wrong
+                            val isRight = solved && opt == step.answer
+                            AnswerCard(
+                                if (isRight) Mark.Right else if (isWrong) Mark.Wrong else Mark.None, h, Modifier.weight(1f), !solved && !isWrong,
+                                onClick = {
+                                    if (opt == step.answer) {
+                                        solved = true
+                                        ctl.react(ShibaMood.Cheer)
+                                        app.sound.correct()
+                                        ctl.run {
+                                            ctl.say("praise")
+                                            delay(250)
+                                            ctl.next()
+                                        }
+                                    } else {
+                                        wrong.add(opt)
+                                        ctl.react(ShibaMood.Think)
+                                        ctl.mistake()
+                                        app.sound.wrong()
+                                        ctl.run {
+                                            ctl.say("wrong")
+                                            step.sound?.let { delay(200); ctl.sound(it) }
+                                        }
+                                    }
+                                },
+                            ) {
+                                val color = if (isWrong) W.OffText else W.Ink
+                                when {
+                                    opt.length > 1 && opt.any { it in '\u4e00'..'\u9fff' } ->
+                                        if (opt.length > 7) ZText(opt, size = s(21), color = color) else FitZText(opt, if (rows[0].size == 1) s(24) else s(30), color = color)
+                                    opt.contains(' ') -> Glyph(opt, s(24), color = color)
+                                    else -> Glyph(opt, if (rows.size == 1) s(50) else s(40), color = color)
                                 }
                             }
-                        },
-                    ) {
-                        Glyph(opt, if (phrase) s(24) else s(50), color = if (isWrong) C.Brown else C.Ink)
+                        }
                     }
                 }
             }
@@ -512,7 +547,7 @@ private fun PickView(step: PickStep, ctl: LevelCtl) {
     )
 }
 
-/** 句子：空格 ＿ 和方框 ［ ］ 用紅色標出來 */
+/** 注音句子：空格 ＿ 和方框 ［ ］ 用紅色標出來 */
 @Composable
 private fun SentenceText(raw: String, size: androidx.compose.ui.unit.TextUnit = s(30)) {
     val text = keepSyllables(raw)
@@ -531,25 +566,30 @@ private fun SentenceText(raw: String, size: androidx.compose.ui.unit.TextUnit = 
             }
         }
     }
-    Text(styled, fontSize = size, lineHeight = size * 1.5f, color = C.Ink, style = BaseText, textAlign = TextAlign.Center)
+    Text(styled, fontSize = size, lineHeight = size * 1.5f, color = W.Ink, style = BaseText, textAlign = TextAlign.Center)
+}
+
+/** 文章：標題 + 一段一段的內文 */
+@Composable
+private fun Article(step: ReadStep) {
+    ZText(step.title, size = s(28), color = W.Red)
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(d(12))) {
+        step.lines.forEach { l ->
+            if (l.any { it in '\u4e00'..'\u9fff' }) ZText(l, Modifier.fillMaxWidth(), size = s(23), color = W.Ink, center = false, quoted = true)
+            else Text(keepSyllables(l), fontSize = s(23), lineHeight = s(34), color = W.Ink, style = BaseText)
+        }
+    }
 }
 
 @Composable
 private fun ReadView(step: ReadStep, ctl: LevelCtl) {
     LaunchedEffect(Unit) { ctl.run { ctl.say(step.line) } }
     StepLayout(
-        board = {
-            CreamCard(Modifier.widthIn(min = d(260), max = d(600))) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ZText(step.title, size = s(28), color = C.Red)
-                    step.lines.forEach { ZText(it, size = s(24), center = false) }
-                }
-            }
-        },
+        board = { Article(step) },
         desk = {
             DeskRow {
-                BigBtn("唸給我聽", C.Blue, Modifier.weight(1f), icon = R.drawable.ic_voice) { ctl.run { ctl.sound(step.passage) } }
-                BigBtn("讀完了", C.Green, Modifier.weight(1f), icon = R.drawable.ic_next) { ctl.next() }
+                NoteBtn("唸給我聽", Modifier.weight(1f), R.drawable.ic_voice) { ctl.run { ctl.sound(step.passage) } }
+                NoteBtn("讀完了", Modifier.weight(1f), R.drawable.ic_next, primary = true) { ctl.next() }
             }
         },
     )
@@ -573,7 +613,7 @@ private fun TraceView(step: TraceStep, ctl: LevelCtl) {
         board = {
             ZText(
                 if (state.finished) "完成了！" else "第 ${state.current + 1} 畫，共 ${step.strokes.size} 畫",
-                size = s(22), color = C.Chalk,
+                size = s(22), color = W.GreenDark,
             )
             TraceBoard(
                 state,
@@ -583,21 +623,21 @@ private fun TraceView(step: TraceStep, ctl: LevelCtl) {
             ) { ok ->
                 if (ok) {
                     if (state.finished) {
-                        ctl.react(R.drawable.pic_shiba_happy)
+                        ctl.react(ShibaMood.Happy)
                         app.sound.correct()
                         ctl.run { ctl.say("traceDone") }
                     }
                 } else if (!app.voice.speaking) {
-                    ctl.react(R.drawable.pic_shiba_shock)
+                    ctl.react(ShibaMood.Think)
                     ctl.run { ctl.say("traceWrong") }
                 }
             }
         },
         desk = {
             DeskRow {
-                BigBtn("看示範", C.Board, Modifier.weight(1f), icon = if (isNarrow()) null else R.drawable.ic_eye, size = s(20)) { ctl.run { state.reset(); state.playDemo() } }
-                BigBtn("重寫", C.Blue, Modifier.weight(1f), icon = if (isNarrow()) null else R.drawable.ic_replay, size = s(20)) { state.reset() }
-                BigBtn("下一步", C.Green, Modifier.weight(1f), icon = if (isNarrow()) null else R.drawable.ic_next, enabled = state.finished, size = s(20)) { ctl.next() }
+                NoteBtn("看示範", Modifier.weight(1f), if (isNarrow()) null else R.drawable.ic_eye) { ctl.run { state.reset(); state.playDemo() } }
+                NoteBtn("重寫", Modifier.weight(1f), if (isNarrow()) null else R.drawable.ic_replay) { state.reset() }
+                NoteBtn("下一步", Modifier.weight(1f), if (isNarrow()) null else R.drawable.ic_next, primary = true, enabled = state.finished) { ctl.next() }
             }
         },
     )
@@ -606,7 +646,6 @@ private fun TraceView(step: TraceStep, ctl: LevelCtl) {
 @Composable
 private fun ResultView(
     app: AppState,
-    chapter: Chapter,
     level: Level,
     mistakes: Int,
     ctl: LevelCtl,
@@ -622,21 +661,21 @@ private fun ResultView(
     LaunchedEffect(Unit) {
         app.progress.save(level.id, stars)
         app.progress.recordFinish()
-        ctl.react(R.drawable.pic_shiba_star)
+        ctl.react(ShibaMood.Cheer)
         app.sound.correct()
         ctl.run { ctl.say("levelDone") }
     }
     StepLayout(
         board = {
-            ZText("過關了！", size = s(48), color = C.Chalk)
+            ZText("過關了！", size = s(48), color = W.Red)
             Stars(stars, s(70))
-            ZText(level.title, size = s(24), color = Color.White)
+            ZText(level.title, size = s(24), color = W.Ink)
         },
         desk = {
             DeskRow {
-                BigBtn("地圖", C.Blue, Modifier.weight(1f), icon = if (isNarrow()) null else R.drawable.ic_map, onClick = onMap)
-                BigBtn("再玩一次", C.Board, Modifier.weight(1f), icon = if (isNarrow()) null else R.drawable.ic_replay, onClick = onAgain)
-                if (onNextLevel != null) BigBtn("下一關", C.Red, Modifier.weight(1f), icon = if (isNarrow()) null else R.drawable.ic_next, onClick = onNextLevel)
+                NoteBtn("選關卡", Modifier.weight(1f), if (isNarrow()) null else R.drawable.ic_list, onClick = onMap)
+                NoteBtn("再玩一次", Modifier.weight(1f), if (isNarrow()) null else R.drawable.ic_replay, onClick = onAgain)
+                if (onNextLevel != null) NoteBtn("下一關", Modifier.weight(1f), if (isNarrow()) null else R.drawable.ic_next, primary = true, onClick = onNextLevel)
             }
         },
     )

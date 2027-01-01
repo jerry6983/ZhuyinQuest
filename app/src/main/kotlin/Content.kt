@@ -41,6 +41,8 @@ data class PickStep(
     val show: String?,
     val emoji: String?,
     val hint: String? = null,
+    /** 閱讀題：可以回頭看文章 */
+    val ref: Boolean = false,
 ) : Step()
 
 /** 閱讀測驗：先讀一篇注音短文 */
@@ -58,10 +60,15 @@ data class TraceStep(
     val strokes: List<List<Offset>>,
 ) : Step()
 
-data class Level(val id: String, val title: String, val steps: List<Step>)
+class Level(val id: String, val title: String, load: () -> List<Step>) {
+    /** 300 關一次全部解析太慢，玩到才讀 */
+    val steps: List<Step> by lazy(load)
+}
 
 data class Chapter(
     val id: String,
+    /** 幾年級（一年級免費，二年級以上是 PRO） */
+    val grade: Int,
     val title: String,
     val emoji: String,
     val subtitle: String,
@@ -78,6 +85,7 @@ data class Content(
     val common: Map<String, List<Line>>,
     val chapters: List<Chapter>,
 ) {
+    fun ofGrade(g: Int): List<IndexedValue<Chapter>> = chapters.withIndex().filter { it.value.grade == g }
     fun lines(key: String): List<Line> = common[key].orEmpty()
     fun random(key: String): Line = lines(key).randomOrNull() ?: Line("", "")
 }
@@ -99,16 +107,13 @@ object ContentRepo {
         val chapters = root.getJSONArray("chapters").objects().map { ch ->
             Chapter(
                 id = ch.getString("id"),
+                grade = ch.optInt("grade", 1),
                 title = ch.getString("title"),
                 emoji = ch.getString("emoji"),
                 subtitle = ch.getString("subtitle"),
                 color = Color(android.graphics.Color.parseColor(ch.getString("color"))),
                 levels = ch.getJSONArray("levels").objects().map { lv ->
-                    Level(
-                        id = lv.getString("id"),
-                        title = lv.getString("title"),
-                        steps = lv.getJSONArray("steps").objects().map { parseStep(it) },
-                    )
+                    Level(lv.getString("id"), lv.getString("title")) { lv.getJSONArray("steps").objects().map { parseStep(it) } }
                 },
                 open = ch.optBoolean("open", false),
                 short = ch.optString("short", ch.getString("title").takeLast(2)),
@@ -127,7 +132,7 @@ object ContentRepo {
             )
             "pick" -> PickStep(
                 line, o.getString("answer"), o.getJSONArray("options").strings(),
-                o.opt2("sound"), o.opt2("show"), o.opt2("emoji"), o.opt2("hint"),
+                o.opt2("sound"), o.opt2("show"), o.opt2("emoji"), o.opt2("hint"), o.optBoolean("ref", false),
             )
             "read" -> ReadStep(line, o.getString("title"), o.getJSONArray("lines").strings(), o.getString("passage"))
             "trace" -> TraceStep(

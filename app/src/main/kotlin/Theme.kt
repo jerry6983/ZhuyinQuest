@@ -99,20 +99,38 @@ private val zyStyle = tight.copy(fontSynthesis = FontSynthesis.Weight, fontWeigh
 
 // ─────────────── 國字旁邊的注音 ───────────────
 
-private data class Token(val text: String, val zy: String?, val tail: String = "")
+private data class Token(val text: String, val zy: String?, val tail: String = "", val blank: Boolean = false)
 
 private const val PUNCT = "，：。？！、；」』）"
-private val PHRASES = ZyData.phrases.entries.sortedByDescending { it.key.length }
 
-private fun tokenize(text: String): List<Token> {
+/** 題目裡的多音字：哪一句的第幾個字要讀什麼（assets/zy.json，由 tools/make_zhuyin.py 產生） */
+object ZyFix {
+    @Volatile
+    private var map: Map<String, Map<Int, String>> = emptyMap()
+
+    fun load(ctx: android.content.Context) {
+        val o = org.json.JSONObject(ctx.assets.open("zy.json").bufferedReader(Charsets.UTF_8).use { it.readText() })
+        val out = HashMap<String, Map<Int, String>>()
+        o.keys().forEach { k ->
+            out[k] = o.getString(k).split(' ').associate { t -> val n = t.takeWhile { it.isDigit() }; n.toInt() to t.substring(n.length) }
+        }
+        map = out
+    }
+
+    fun of(text: String): Map<Int, String>? = map[text]
+}
+
+/** quoted：「」裡面也標注音（讀文章用）；題目裡的「」是要考的字，不標 */
+private fun tokenize(text: String, zhuyin: Boolean, quoted: Boolean): List<Token> {
     val out = mutableListOf<Token>()
     val buf = StringBuilder()
+    val fix = ZyFix.of(text)
     fun flush() {
         if (buf.isEmpty()) return
         var s = buf.toString()
         buf.clear()
         val lead = s.takeWhile { it in PUNCT }
-        if (lead.isNotEmpty() && out.isNotEmpty() && out.last().zy != null) {
+        if (lead.isNotEmpty() && out.isNotEmpty()) {
             out[out.lastIndex] = out.last().copy(tail = out.last().tail + lead)
             s = s.drop(lead.length)
         }
@@ -128,20 +146,25 @@ private fun tokenize(text: String): List<Token> {
     var i = 0
     while (i < text.length) {
         val c = text[i]
-        // 「」裡面是題目要考的字，不標注音
         if (c == '「') quote++
         if (c == '」') quote = maxOf(0, quote - 1)
-        if (quote == 0) {
-            val p = PHRASES.firstOrNull { text.startsWith(it.key, i) }
+        val on = zhuyin && (quoted || quote == 0)
+        if (c == '＿') { flush(); out += Token("", null, blank = true); i++; continue }
+        if (on && fix == null && i + 1 < text.length) {
+            val p = ZyData.phrases[text.substring(i, i + 2)]
             if (p != null) {
                 flush()
-                p.key.forEachIndexed { k, ch -> out += Token(ch.toString(), p.value[k]) }
-                i += p.key.length
+                repeat(2) { k -> out += Token(text[i + k].toString(), p[k]) }
+                i += 2
                 continue
             }
         }
-        val zy = if (quote == 0) ZyData.map[c] else null
-        if (zy == null) buf.append(c) else { flush(); out += Token(c.toString(), zy) }
+        val zy = if (on) fix?.get(i) ?: ZyData.map[c] else null
+        when {
+            zy != null -> { flush(); out += Token(c.toString(), zy) }
+            c in '\u4e00'..'\u9fff' && text.contains('＿') -> { flush(); out += Token(c.toString(), null) }
+            else -> buf.append(c)
+        }
         i++
     }
     flush()
@@ -165,7 +188,7 @@ fun textUnits(s: String, zhuyin: Boolean): Float = s.fold(0f) { w, c ->
     }
 }
 
-/** 國字右邊附直排注音的文字，會自動換行 */
+/** 國字右邊附直排注音的文字，會自動換行；＿ 會畫成黃色空格 */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ZText(
@@ -174,20 +197,27 @@ fun ZText(
     size: TextUnit = s(20),
     color: Color = C.Ink,
     center: Boolean = true,
+    quoted: Boolean = false,
 ) {
-    if (!LocalZhuyin.current) {
-        Text(text, modifier, fontSize = size, color = color, style = BaseText, lineHeight = size * 1.3f, textAlign = if (center) TextAlign.Center else TextAlign.Start)
+    val zhuyin = LocalZhuyin.current
+    if (!zhuyin && !text.contains('＿')) {
+        Text(text, modifier, fontSize = size, color = color, style = BaseText, lineHeight = size * 1.4f, textAlign = if (center) TextAlign.Center else TextAlign.Start)
         return
     }
-    FlowRow(modifier, horizontalArrangement = if (center) Arrangement.Center else Arrangement.Start) {
-        tokenize(text).forEach { t ->
-            if (t.zy == null) {
-                Text(t.text, fontSize = size, color = color, style = BaseText, modifier = Modifier.align(Alignment.CenterVertically))
-            } else {
-                Row(Modifier.align(Alignment.CenterVertically), verticalAlignment = Alignment.CenterVertically) {
-                    CharZy(t.text[0], t.zy, size, color)
-                    if (t.tail.isNotEmpty()) Text(t.tail, fontSize = size, color = color, style = BaseText)
+    val em = with(LocalDensity.current) { size.toDp() }
+    val tokens = remember(text, zhuyin, quoted) { tokenize(text, zhuyin, quoted) }
+    FlowRow(modifier, horizontalArrangement = if (center) Arrangement.Center else Arrangement.Start, verticalArrangement = Arrangement.spacedBy(em * 0.12f)) {
+        tokens.forEach { t ->
+            Row(Modifier.align(Alignment.CenterVertically), verticalAlignment = Alignment.CenterVertically) {
+                when {
+                    t.blank -> Box(
+                        Modifier.padding(horizontal = em * 0.1f).size(em * 1.35f, em * 1.4f)
+                            .background(W.GoldLight, RoundedCornerShape(em * 0.22f)).border(2.dp, W.GoldDark, RoundedCornerShape(em * 0.22f)),
+                    )
+                    t.zy == null -> Text(t.text, fontSize = size, color = color, style = BaseText)
+                    else -> CharZy(t.text[0], t.zy, size, color)
                 }
+                if (t.tail.isNotEmpty()) Text(t.tail, fontSize = size, color = color, style = BaseText)
             }
         }
     }

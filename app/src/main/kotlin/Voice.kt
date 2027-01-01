@@ -16,8 +16,11 @@ import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice as TtsVoice
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import java.security.MessageDigest
 import java.util.Locale
@@ -297,7 +300,10 @@ class Sound(ctx: Context) {
         ).build()
     private val okId = pool.load(ctx, R.raw.sfx_correct, 1)
     private val badId = pool.load(ctx, R.raw.sfx_wrong, 1)
-    private val bgm: MediaPlayer? = runCatching { MediaPlayer.create(ctx, R.raw.bgm_main) }.getOrNull()?.apply { isLooping = true }
+    private fun song(ctx: Context, id: Int) = runCatching { MediaPlayer.create(ctx, id) }.getOrNull()?.apply { isLooping = true }
+    private val mainSong = song(ctx, R.raw.bgm_main)
+    private val lessonSong = song(ctx, R.raw.bgm_lesson)
+    private var bgm: MediaPlayer? = mainSong
     private var ducked = false
     private var active = false
 
@@ -323,7 +329,17 @@ class Sound(ctx: Context) {
 
     fun pause() {
         active = false
-        runCatching { if (bgm?.isPlaying == true) bgm.pause() }
+        runCatching { if (bgm?.isPlaying == true) bgm?.pause() }
+    }
+
+    /** 關卡裡換成比較安靜的那一首 */
+    fun lesson(on: Boolean) {
+        val to = if (on) lessonSong else mainSong
+        if (to === bgm) return
+        runCatching { if (bgm?.isPlaying == true) bgm?.pause() }
+        bgm = to
+        applyVolume()
+        if (musicOn && active) runCatching { bgm?.start() }
     }
 
     /** 老師說話、小朋友唸的時候把音樂調小 */
@@ -340,25 +356,52 @@ class Sound(ctx: Context) {
     fun toggleMusic() {
         musicOn = !musicOn
         prefs.edit().putBoolean("music", musicOn).apply()
-        if (musicOn && active) runCatching { bgm?.start() } else runCatching { if (bgm?.isPlaying == true) bgm.pause() }
+        if (musicOn && active) runCatching { bgm?.start() } else runCatching { if (bgm?.isPlaying == true) bgm?.pause() }
     }
 
     fun release() {
-        runCatching { bgm?.release() }
+        runCatching { mainSong?.release() }
+        runCatching { lessonSong?.release() }
         pool.release()
     }
 }
 
 /** 整個 APP 共用的東西 */
-class AppState(ctx: Context) {
+class AppState(private val app: Context) {
+    private val ctx get() = app
+    init {
+        ZyFix.load(ctx)
+    }
+
     val content = ContentRepo.get(ctx)
     val progress = Progress(ctx)
     val voice = Voice(ctx)
     val ear = Ear(ctx)
     val sound = Sound(ctx)
-    val world by lazy { World3D(ctx, content, progress) }
+    val shop = Shop(ctx)
+
+    init {
+        // 先把每個動作的第一格讀好，換動作時才不會閃一下
+        MainScope().launch { Stills.preload(ctx.resources) }
+    }
 
     private val prefs = ctx.getSharedPreferences("ui", Context.MODE_PRIVATE)
+    private var picked by mutableIntStateOf(prefs.getInt("grade", 1))
+
+    /** 現在玩幾年級（沒有 PRO 就是一年級） */
+    val grade: Int get() = if (canPlay(picked)) picked else 1
+
+    fun canPlay(g: Int) = g == 1 || shop.pro
+
+    fun chooseGrade(g: Int) {
+        picked = g
+        prefs.edit().putInt("grade", g).apply()
+    }
+
+    /** 每個年級一張 3D 地圖 */
+    private var worldNow: World3D? = null
+    val world: World3D
+        get() = worldNow?.takeIf { it.grade == grade } ?: World3D(app, content, progress, grade).also { worldNow = it }
 
     /** 國字旁邊要不要標注音 */
     var zhuyinOn by mutableStateOf(prefs.getBoolean("zhuyin", true))

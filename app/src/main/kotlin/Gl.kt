@@ -361,15 +361,66 @@ class Part(val kind: Int, val model: FloatArray, val color: Int) {
     }
 }
 
+/** 一個角色這一刻的位置和第幾格動作 */
+class Actor(val data: ActorData, val model: FloatArray, val frame: Int)
+
 /** 主執行緒算好的一個畫面 */
-class Frame(val eye: FloatArray, val center: FloatArray, val parts: List<Part>)
+class Frame(val eye: FloatArray, val center: FloatArray, val parts: List<Part>, val actors: List<Actor>)
+
+/** 地圖上的 3D 角色，每一格動作的頂點都先算好：柴柴 = assets/shiba.bin（tools/shiba3d/bake_pet.py）、小主角 = assets/hero.bin（tools/chars3d/bake_hero.py） */
+class ActorData(private val bytes: ByteArray) {
+    private val head = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+    private val verts = head.getInt(0)
+    private val tris = head.getInt(4)
+    val runFrames = head.getInt(8)
+    val idleFrames = head.getInt(12)
+    val runTime = head.getFloat(16)
+    val idleTime = head.getFloat(20)
+    /** 頂點存成整數，乘上這個才是公尺 */
+    val scale = head.getFloat(24)
+    /** 小主角多存了一格「跳起來」 */
+    val jumpFrame = runFrames + idleFrames
+    private val colors = 28
+    private val indices = colors + verts * 4
+    private val frames = indices + tris * 6 + (if (tris % 2 == 1) 2 else 0)
+    private val ids = IntArray(2)
+
+    fun upload() {
+        fun direct(from: Int, size: Int) = ByteBuffer.allocateDirect(size).order(ByteOrder.nativeOrder()).apply { put(bytes, from, size); position(0) }
+        GLES20.glGenBuffers(2, ids, 0)
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, ids[0])
+        GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, bytes.size, direct(0, bytes.size), GLES20.GL_STATIC_DRAW)
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0)
+        GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, ids[1])
+        GLES20.glBufferData(GLES20.GL_ELEMENT_ARRAY_BUFFER, tris * 6, direct(indices, tris * 6), GLES20.GL_STATIC_DRAW)
+        GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, 0)
+    }
+
+    fun draw(p: Program, frame: Int) {
+        val at = frames + frame * verts * 12
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, ids[0])
+        GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, ids[1])
+        GLES20.glEnableVertexAttribArray(p.aPos)
+        GLES20.glEnableVertexAttribArray(p.aNor)
+        GLES20.glEnableVertexAttribArray(p.aCol)
+        GLES20.glVertexAttribPointer(p.aPos, 3, GLES20.GL_SHORT, false, 8, at)
+        GLES20.glVertexAttribPointer(p.aNor, 3, GLES20.GL_BYTE, true, 4, at + verts * 8)
+        GLES20.glVertexAttribPointer(p.aCol, 3, GLES20.GL_UNSIGNED_BYTE, true, 4, colors)
+        GLES20.glDrawElements(GLES20.GL_TRIANGLES, tris * 3, GLES20.GL_UNSIGNED_SHORT, 0)
+        GLES20.glDisableVertexAttribArray(p.aPos)
+        GLES20.glDisableVertexAttribArray(p.aNor)
+        GLES20.glDisableVertexAttribArray(p.aCol)
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0)
+        GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, 0)
+    }
+}
 
 const val SKY = 0xFFFFF0D6.toInt()  // 地平線的暖色（霧也用這個顏色）
 const val CAM_FOV = 55f
 const val CAM_NEAR = 0.5f
 const val CAM_FAR = 260f
 
-class WorldRenderer(private val staticMesh: () -> MeshBuilder, private val frame: () -> Frame?) : GLSurfaceView.Renderer {
+class WorldRenderer(private val staticMesh: () -> MeshBuilder, private val actors: List<ActorData>, private val frame: () -> Frame?) : GLSurfaceView.Renderer {
     private lateinit var prog: Program
     private lateinit var sky: SkyProgram
     private var world: GpuMesh? = null
@@ -387,6 +438,7 @@ class WorldRenderer(private val staticMesh: () -> MeshBuilder, private val frame
         prog = Program()
         sky = SkyProgram()
         world = GpuMesh.of(staticMesh())
+        actors.forEach { it.upload() }
         val one = tf(0f, 0f, 0f)
         shapes[Part.BOX] = GpuMesh.of(MeshBuilder().apply { box(one, -1) })
         shapes[Part.SPHERE] = GpuMesh.of(MeshBuilder().apply { sphere(one, -1, 8, 12) })
@@ -426,6 +478,16 @@ class WorldRenderer(private val staticMesh: () -> MeshBuilder, private val frame
                 ((p.color shr 16) and 0xFF) / 255f, ((p.color shr 8) and 0xFF) / 255f, (p.color and 0xFF) / 255f,
             )
             shapes[p.kind]?.draw(prog)
+        }
+
+        GLES20.glUniform3f(prog.uTint, 1f, 1f, 1f)
+        for (a in f.actors) {
+            // 縮放只乘在位置上；法線用沒有縮放的矩陣，不然手機的低精度會算壞
+            Matrix.multiplyMM(mvp, 0, vp, 0, a.model, 0)
+            Matrix.scaleM(mvp, 0, a.data.scale, a.data.scale, a.data.scale)
+            GLES20.glUniformMatrix4fv(prog.uMvp, 1, false, mvp, 0)
+            GLES20.glUniformMatrix4fv(prog.uModel, 1, false, a.model, 0)
+            a.data.draw(prog, a.frame)
         }
     }
 }

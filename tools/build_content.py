@@ -157,20 +157,18 @@ INITIALS = list("ㄅㄆㄇㄈㄉㄊㄋㄌㄍㄎㄏㄐㄑㄒㄓㄔㄕㄖㄗㄘㄙ
 FINALS = list("ㄧㄨㄩㄚㄛㄜㄝㄞㄟㄠㄡㄢㄣㄤㄥㄦ")
 
 ch1_groups = [
-    ("ㄅㄆㄇㄈ", "第一座烽火台",
-     (f"嗨！我是{TEACHER}，這是我的好朋友柴柴！我們要坐熱氣球環遊世界七大奇景，一路把弄丟的注音符號找回來。第一站是中國的萬里長城！",),
-     "找到 ㄅㄆㄇㄈ 了！烽火台亮起來了！"),
-    ("ㄉㄊㄋㄌ", "城牆上的石階", "長城的石階上藏著四個符號，我們一階一階往上找！", "石階上的符號都找到了！"),
-    ("ㄍㄎㄏ", "山谷瞭望台", "山谷裡的瞭望台有三個符號，柴柴聞到它們的味道了！", "柴柴好厲害，全部找到了！"),
-    ("ㄐㄑㄒ", "雲霧中的城樓", "雲霧飄過城樓，三個符號躲在雲裡面。", "雲散開了，符號都回來了！"),
-    ("ㄓㄔㄕㄖ", "彎彎的城牆", "這四個符號要捲起舌頭來唸，就像長城一樣彎彎的！", "你是捲舌小高手！"),
-    ("ㄗㄘㄙ", "長城的盡頭", "最後三個符號在長城的盡頭，唸的時候舌頭平平的。", "聲母全部找回來了！我們飛往下一個奇景吧！"),
+    ("ㄅㄆㄇㄈ", "ㄅㄆㄇㄈ", (f"嗨！我是{TEACHER}，這是我的好朋友柴柴！注音符號跑出去玩了，我們一起把它們找回來。",), "找到 ㄅㄆㄇㄈ 了！你做得真好！"),
+    ("ㄉㄊㄋㄌ", "ㄉㄊㄋㄌ", "這裡躲著四個符號，舌頭要頂到牙齒後面，我們來找找看！", "四個符號都找到了！"),
+    ("ㄍㄎㄏ", "ㄍㄎㄏ", "柴柴聞到三個符號的味道了，它們的聲音從喉嚨跑出來！", "柴柴好厲害，全部找到了！"),
+    ("ㄐㄑㄒ", "ㄐㄑㄒ", "這三個符號要把嘴巴笑開來唸，像在說「嘻嘻嘻」。", "符號都回來了，你的笑容真好看！"),
+    ("ㄓㄔㄕㄖ", "ㄓㄔㄕㄖ", "這四個符號要捲起舌頭來唸，舌頭要彎彎的！", "你是捲舌小高手！"),
+    ("ㄗㄘㄙ", "ㄗㄘㄙ", "最後三個符號，唸的時候舌頭平平的。", "聲母全部找回來了！"),
 ]
 ch2_groups = [
-    ("ㄧㄨㄩ", "紅色岩壁", "熱氣球降落在約旦的佩特拉古城，紅色的岩壁好漂亮！先學三個好朋友：ㄧ、ㄨ、ㄩ。", "ㄧㄨㄩ 學會了，岩壁上的門打開了！"),
-    ("ㄚㄛㄜㄝ", "窄窄的峽谷", "穿過窄窄的峽谷，嘴巴張大唸唸看！", "峽谷裡傳來回音，說你唸得真好！"),
-    ("ㄞㄟㄠㄡ", "駱駝隊", "騎上駱駝，學四個會變化的韻母。", "駱駝帶我們到寶庫前面了！"),
-    ("ㄢㄣㄤㄥㄦ", "古城寶庫", "寶庫裡的韻母帶有鼻音，聽起來嗡嗡的。", "韻母全部學會了，你是注音小達人！"),
+    ("ㄧㄨㄩ", "ㄧㄨㄩ", "先認識三個好朋友：ㄧ、ㄨ、ㄩ。它們最喜歡跟別的符號手牽手。", "ㄧㄨㄩ 學會了！"),
+    ("ㄚㄛㄜㄝ", "ㄚㄛㄜㄝ", "把嘴巴張大唸唸看，看看嘴巴會變成什麼形狀！", "你唸得又大聲又清楚！"),
+    ("ㄞㄟㄠㄡ", "ㄞㄟㄠㄡ", "這四個韻母，唸的時候嘴巴會變來變去喔！", "嘴巴變變變，全部學會了！"),
+    ("ㄢㄣㄤㄥㄦ", "ㄢㄣㄤㄥㄦ", "這些韻母帶有鼻音，聽起來嗡嗡的。", "韻母全部學會了，你是注音小達人！"),
 ]
 
 
@@ -189,12 +187,12 @@ def tts_fix(text):
     return "".join(out)
 
 
-chapters = []
+part = {}
 lv = []
 for i, (g, title, intro, outro) in enumerate(ch1_groups):
     intro_t = intro[0] if isinstance(intro, tuple) else intro
-    lv.append(symbol_level(f"c1l{i+1}", title, list(g), (intro_t, tts_fix(intro_t)), outro if not any(c in SYM for c in outro) else outro, INITIALS))
-chapters.append({"id": "c1", "title": "萬里長城", "short": "長城", "emoji": "🏯", "subtitle": "中國・注音聲母", "color": "#5E9E5A", "levels": lv})
+    lv.append(symbol_level(f"c1l{i+1}", f"認識 {title}", list(g), (intro_t, tts_fix(intro_t)), outro if not any(c in SYM for c in outro) else outro, INITIALS))
+part["c1"] = lv
 
 # 修正：outro 裡含有注音符號的，tts 改用唸法字
 def fix_say_steps(levels):
@@ -207,9 +205,9 @@ def fix_say_steps(levels):
 
 lv = []
 for i, (g, title, intro, outro) in enumerate(ch2_groups):
-    lv.append(symbol_level(f"c2l{i+1}", title, list(g), (intro, tts_fix(intro)), outro, FINALS))
-chapters.append({"id": "c2", "title": "佩特拉古城", "short": "佩特拉", "emoji": "🏜️", "subtitle": "約旦・韻母和介音", "color": "#C8664A", "levels": lv})
-fix_say_steps(chapters[0]["levels"] + chapters[1]["levels"])
+    lv.append(symbol_level(f"c2l{i+1}", f"認識 {title}", list(g), (intro, tts_fix(intro)), outro, FINALS))
+part["c2"] = lv
+fix_say_steps(part["c1"] + part["c2"])
 
 # ───────────── 第 3 章：聲調 ─────────────
 TONE_SETS = [
@@ -227,7 +225,7 @@ def tone_opts(base):
     return [base + m for m in TMARK]
 
 
-steps = [say("熱氣球飛到秘魯的馬丘比丘，這座天空之城在高高的山上。注音有四個聲調，就像爬山一樣有高有低，我們用「ㄇㄚ」來練習！", "熱氣球飛到秘魯的馬丘比丘，這座天空之城在高高的山上。注音有四個聲調，就像爬山一樣有高有低，我們用媽來練習！")]
+steps = [say("注音有四個聲調，就像溜滑梯一樣，有高有低。我們用「ㄇㄚ」來練習！", "注音有四個聲調，就像溜滑梯一樣，有高有低。我們用媽來練習！")]
 base, chars, words = TONE_SETS[0]
 for t in range(4):
     steps.append(card(base + TMARK[t], f"{TNAME[t]}{TDESC[t]}：{chars[t]}，{words[t]}的{chars[t]}",
@@ -240,9 +238,9 @@ for t in range(4):
     steps.append(speak(f"唸唸看：{chars[t]}", chars[t], {"媽": "媽", "麻": "麻", "馬": "馬", "罵": "罵"}[chars[t]] + "媽麻馬罵嗎",
                        chars[t], False, prompt_tts=f"唸唸看，{chars[t]}", zhuyin=base + TMARK[t]))
 steps.append(say("你已經會分辨四個聲調了，好厲害！"))
-lv = [{"id": "c3l1", "title": "天空之城", "steps": steps}]
+lv = [{"id": "c3l1", "title": "四個聲調", "steps": steps}]
 
-steps = [say("山上的羊駝會發出不同的聲調，聽聽看是第幾聲！")]
+steps = [say("豎起耳朵，聽聽看是第幾聲！")]
 qs = []
 for base, chars, words in TONE_SETS[1:]:
     for t in range(4):
@@ -251,9 +249,9 @@ random.shuffle(qs)
 for base, chars, words, t in qs[:10]:
     steps.append(pick(f"「{words[t]}」的「{chars[t]}」，是哪一個？", base + TMARK[t], tone_opts(base),
                       prompt_tts=f"{words[t]}的{chars[t]}，是哪一個？", sound_tts=chars[t], show=words[t]))
-steps.append(say("羊駝開心地跳起來，聲調你全都聽對了！"))
-lv.append({"id": "c3l2", "title": "羊駝的梯田", "steps": steps})
-chapters.append({"id": "c3", "title": "馬丘比丘", "short": "馬丘比丘", "emoji": "🦙", "subtitle": "秘魯・四個聲調和輕聲", "color": "#4F9A8E", "levels": lv})
+steps.append(say("你的耳朵真靈，聲調全都聽對了！"))
+lv.append({"id": "c3l2", "title": "聽一聽第幾聲", "steps": steps})
+part["c3"] = lv
 
 # ───────────── 第 4 章：拼讀 ─────────────
 # 注音(含聲調), 拆開的符號, 字, 同音字, 例詞, emoji
@@ -306,14 +304,14 @@ def spell_level(lid, title, syls, intro, outro):
 
 
 lv = [
-    spell_level("c4l1", "競技場大門", ["ㄅㄚ", "ㄇㄚ", "ㄉㄚ", "ㄊㄚ", "ㄏㄨ", "ㄍㄨ"],
-                "我們來到義大利的羅馬競技場！大門要用拼音才打得開，把兩個符號連起來快快唸，就拼出一個字了。", "競技場大門打開了！"),
-    spell_level("c4l2", "拱門長廊", ["ㄇㄠ", "ㄈㄟ", "ㄇㄚˇ", "ㄏㄨˇ", "ㄌㄨˋ", "ㄋㄧˇ"],
-                "長長的拱門走廊裡，字還加上了聲調，記得聲調要唸對喔！", "拱門裡響起掌聲，你拼得又快又準！"),
-    spell_level("c4l3", "競技場舞台", ["ㄏㄨㄚ", "ㄐㄧㄚ", "ㄒㄧㄚ", "ㄍㄨㄚ", "ㄧㄚ", "ㄒㄩㄝˇ"],
-                "舞台中央有個寶箱，密碼是三個符號拼成的字，中間的ㄧ、ㄨ、ㄩ 要唸得輕快一點。", "寶箱打開了，裡面是一顆閃亮的星星，送給你！"),
+    spell_level("c4l1", "兩個符號拼一拼", ["ㄅㄚ", "ㄇㄚ", "ㄉㄚ", "ㄊㄚ", "ㄏㄨ", "ㄍㄨ"],
+                "把兩個符號連起來快快唸，就拼出一個字了。注音火車要出發囉！", "拼對了，火車開動了！"),
+    spell_level("c4l2", "加上聲調", ["ㄇㄠ", "ㄈㄟ", "ㄇㄚˇ", "ㄏㄨˇ", "ㄌㄨˋ", "ㄋㄧˇ"],
+                "這一關的字還加上了聲調，記得聲調要唸對喔！", "你拼得又快又準！"),
+    spell_level("c4l3", "三個符號拼一拼", ["ㄏㄨㄚ", "ㄐㄧㄚ", "ㄒㄧㄚ", "ㄍㄨㄚ", "ㄧㄚ", "ㄒㄩㄝˇ"],
+                "這一關是三個符號拼成的字，中間的ㄧ、ㄨ、ㄩ 要唸得輕快一點。", "三個符號也難不倒你！"),
 ]
-chapters.append({"id": "c4", "title": "羅馬競技場", "short": "競技場", "emoji": "🏟️", "subtitle": "義大利・注音拼讀", "color": "#B5895A", "levels": lv})
+part["c4"] = lv
 
 # ───────────── 第 5 章：國字認讀 ─────────────
 # 字, 注音, 同音字, 例詞, emoji
@@ -363,12 +361,12 @@ def hanzi_level(lid, title, chars, intro, outro):
 
 
 lv = [
-    hanzi_level("c5l1", "數字噴水池", list("一二三四五六"), "熱氣球飛到印度的泰姬瑪哈陵，白色的圓頂好壯觀！噴水池旁寫著數字，我們來認識它們。", "數字都認識了！"),
-    hanzi_level("c5l2", "玫瑰花園", list("人口手目耳牙"), "花園裡藏著跟身體有關的字，摸摸自己的耳朵和手！", "身體的字你全會了！"),
-    hanzi_level("c5l3", "水池的倒影", list("日月山水火木"), "長長的水池映著太陽、月亮和高山，大自然的字都在這裡。", "大自然的字好好記喔！"),
-    hanzi_level("c5l4", "白色圓頂", list("上下大小中天"), "來到白色圓頂下面，學會這些字就能讀懂好多句子了！", "泰姬瑪哈陵全部完成，你好棒！"),
+    hanzi_level("c5l1", "數字", list("一二三四五六"), "從一數到六，我們來認識數字的國字。", "數字都認識了！"),
+    hanzi_level("c5l2", "我的身體", list("人口手目耳牙"), "這些字都跟身體有關，摸摸自己的耳朵和手！", "身體的字你全會了！"),
+    hanzi_level("c5l3", "大自然", list("日月山水火木"), "太陽、月亮和高山，大自然的字都在這裡。", "大自然的字好好記喔！"),
+    hanzi_level("c5l4", "上下大小", list("上下大小中天"), "學會這些字，就能讀懂好多句子了！", "這些字全部學會了，你好棒！"),
 ]
-chapters.append({"id": "c5", "title": "泰姬瑪哈陵", "short": "泰姬陵", "emoji": "🕌", "subtitle": "印度・一二年級常用字", "color": "#8E7CC3", "levels": lv})
+part["c5"] = lv
 
 # ───────────── 第 6 章：寫字（筆順） ─────────────
 # 座標 0~100，點的順序 = 書寫方向。依教育部標準字體筆順。
@@ -410,12 +408,12 @@ def write_level(lid, title, chars, intro, outro):
 
 
 lv = [
-    write_level("c6l1", "金字塔第一層", list("一二三十人"), "我們來到墨西哥的奇琴伊薩金字塔！每寫好一課就能往上爬一層。寫字要照著筆順，先上後下、先左後右。", "爬上第一層了，寫得好整齊！"),
-    write_level("c6l2", "第二層石階", list("大天八上下"), "這一課有撇和捺，像溜滑梯一樣滑下來。", "撇捺寫得真漂亮，又往上爬了一層！"),
-    write_level("c6l3", "第三層神殿", list("口日中土工"), "口字框要先寫左邊的豎，再寫上面轉彎的橫折。", "方方正正，寫得好棒！"),
-    write_level("c6l4", "金字塔頂端", list("王山木小月"), "最後一課，寫完就能站上金字塔頂端了！", "恭喜你登上金字塔頂端，你是小小書法家！"),
+    write_level("c6l1", "寫字 一二三十人", list("一二三十人"), "拿好鉛筆坐端正！寫字要照著筆順，先上後下、先左後右。", "第一課完成，寫得好整齊！"),
+    write_level("c6l2", "寫字 大天八上下", list("大天八上下"), "這一課有撇和捺，像溜滑梯一樣滑下來。", "撇和捺寫得真漂亮！"),
+    write_level("c6l3", "寫字 口日中土工", list("口日中土工"), "口字框要先寫左邊的豎，再寫上面轉彎的橫折。", "方方正正，寫得好棒！"),
+    write_level("c6l4", "寫字 王山木小月", list("王山木小月"), "這一課的字，筆畫比較多，慢慢寫就好。", "你是小小書法家！"),
 ]
-chapters.append({"id": "c6", "title": "奇琴伊薩", "short": "金字塔", "emoji": "🌵", "subtitle": "墨西哥・跟著筆順寫國字", "color": "#C9A227", "levels": lv})
+part["c6"] = lv
 
 # ───────────── 第 7 章：測驗題庫（真實考卷） ─────────────
 from exams import EXAMS
@@ -480,10 +478,19 @@ def exam_levels(exam):
 lv = []
 for ex in EXAMS:
     lv.extend(exam_levels(ex))
-lv[0]["steps"].insert(0, say("最後一站是巴西的基督救世主像！要站上山頂，得先通過注音大考驗。"))
-lv[-1]["steps"].append(say("恭喜你！我們和柴柴一起環遊了世界七大奇景，你是注音國字小達人！"))
-chapters.append({"id": "c7", "title": "基督救世主像", "short": "救世主像", "emoji": "🌄", "subtitle": "巴西・注音大考驗（" + " / ".join(e["title"] for e in EXAMS) + "）",
-                 "color": "#00897B", "levels": lv})
+lv[0]["steps"].insert(0, say("考卷挑戰開始！看清楚題目，不要急。"))
+lv[-1]["steps"].append(say("恭喜你！一年級的考卷全部完成，你是注音國字小達人！"))
+part["c7"] = lv
+
+# ───────────── 一年級：10 單元 × 5 關（原本的關卡保留編號，星星不會不見） ─────────────
+exec(open(os.path.join(HERE, "grade1.py"), encoding="utf-8").read())
+import bank, types
+chapters = grade1()
+H = types.SimpleNamespace(say=say, line=line, sound=sound, card=card, pick=pick)
+for g in range(2, 7):
+    chapters += bank.build(g, H, lambda *a: None if a[1] in ("也可能對", "正解查不到詞") else print("檢查", *a))
+fix_say_steps([l for c in chapters for l in c["levels"]])
+assert len({l["id"] for c in chapters for l in c["levels"]}) == 300 and all(len(c["levels"]) == 5 for c in chapters)
 
 content = {"teacher": TEACHER, "common": common, "chapters": chapters}
 
@@ -504,6 +511,22 @@ def walk(o):
         for v in o:
             walk(v)
 walk(content)
+
+used = set()
+def mark(o):
+    if isinstance(o, dict):
+        for k, v in o.items():
+            if k in ("tts", "sound", "hint", "model", "passage"): used.add(key(v))
+            else: mark(v)
+    elif isinstance(o, list):
+        for v in o: mark(v)
+mark(content)
+voice_lines = {k: v for k, v in voice_lines.items() if k in used}
+
+for c in chapters:  # 選擇題檢查
+    for l in c["levels"]:
+        for s in l["steps"]:
+            if s["t"] == "pick" and (s["answer"] not in s["options"] or len(set(s["options"])) != len(s["options"]) or len(s["options"]) < 2): print("選項有問題", l["id"], s)
 
 with open(os.path.join(HERE, "voice_lines.json"), "w", encoding="utf-8") as f:
     json.dump([{"key": k, "tts": v} for k, v in sorted(voice_lines.items())], f, ensure_ascii=False, indent=1)

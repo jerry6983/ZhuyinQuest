@@ -121,9 +121,9 @@ fun TraceBoard(
     Box(
         modifier
             .aspectRatio(1f)
-            .clip(RoundedCornerShape(18.dp))
-            .background(Color.White)
-            .border(5.dp, C.Frame, RoundedCornerShape(18.dp)),
+            .clip(RoundedCornerShape(12.dp))
+            .background(W.Paper)
+            .border(2.dp, Color(0xFF7D9F80), RoundedCornerShape(12.dp)),
     ) {
         Canvas(
             Modifier
@@ -153,11 +153,11 @@ fun TraceBoard(
             val u = size.width / 100f
             // 田字格
             val dash = PathEffect.dashPathEffect(floatArrayOf(10f, 10f))
-            drawLine(Pal.Grid, Offset(50 * u, 0f), Offset(50 * u, size.height), 2f, pathEffect = dash)
-            drawLine(Pal.Grid, Offset(0f, 50 * u), Offset(size.width, 50 * u), 2f, pathEffect = dash)
+            drawLine(Color(0xFFC8D9C5), Offset(50 * u, 0f), Offset(50 * u, size.height), 2f, pathEffect = dash)
+            drawLine(Color(0xFFC8D9C5), Offset(0f, 50 * u), Offset(size.width, 50 * u), 2f, pathEffect = dash)
 
-            val ink = Pal.Ink
-            val hint = Color(0xFFE6E0F0)
+            val ink = W.Ink
+            val hint = Color(0xFFDCE6D8)
             // 描紅底稿
             state.strokes.forEach { polyline(it, u, hint, 9f) }
 
@@ -170,12 +170,12 @@ fun TraceBoard(
                 state.done.forEach { polyline(state.strokes[it], u, ink, 9f) }
                 if (!state.finished) {
                     val st = state.strokes[state.current]
-                    polyline(st, u, Pal.Pink.copy(alpha = 0.55f), 3f, PathEffect.dashPathEffect(floatArrayOf(14f, 12f)))
+                    polyline(st, u, W.GreenDark.copy(alpha = 0.8f), 3f, PathEffect.dashPathEffect(floatArrayOf(14f, 12f)))
                     // 起點圓點 + 筆畫編號方向箭頭
                     drawCircle(Pal.Green, 4.2f * u, Offset(st[0].x * u, st[0].y * u))
                     drawCircle(Color.White, 1.6f * u, Offset(st[0].x * u, st[0].y * u))
                     val end = st.last()
-                    drawCircle(Pal.Red.copy(alpha = 0.5f), 2.4f * u, Offset(end.x * u, end.y * u))
+                    drawCircle(W.Red.copy(alpha = 0.5f), 2.4f * u, Offset(end.x * u, end.y * u))
                 }
                 polyline(userPath.toList(), u, Pal.Blue, 7f)
             }

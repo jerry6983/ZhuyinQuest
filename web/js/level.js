@@ -1,53 +1,59 @@
 // 關卡：黑板出題、柴柴和鈴鈴老師在旁邊、答案放在講桌上
-import { h, icon, zt, glyph, fit, sleep, pick, shuffle, P } from './util.js';
-import { speak, stop, sfx, ear, matches, preload } from './audio.js';
+import { h, icon, zt, glyph, isZhuyin, pup, fit, sleep, pick, shuffle, P } from './util.js';
+import { speak, stop, sfx, ear, matches, preload, song } from './audio.js';
 
 export const chip = (kids, onclick, label) => h(onclick ? 'button' : 'div', { class: 'chip', onclick, 'aria-label': label }, kids);
 export const round = (ic, label, onclick) => h('button', { class: 'chip round', 'aria-label': label, onclick }, icon(ic));
+/** 作業簿按鈕 */
+const nbtn = (text, ic, cls, onclick, disabled) => h('button', { class: `nb ${cls}`, onclick, disabled }, ic && icon(ic), zt(text));
 export const big = (text, ic, cls, onclick, disabled) => h('button', { class: `big ${cls}`, onclick, disabled }, h('span', { class: 'disc' }, icon(ic)), zt(text));
 export const stars = (n) => h('span', { class: 'stars', role: 'img', 'aria-label': `${n} 顆星` }, [1, 2, 3].map((i) => icon('star', i <= n ? '' : 'off')));
 
-/** 鈴鈴老師：說話時嘴巴會動 */
-export function teacher() {
-  const el = h('div', { class: 'teacher', role: 'img', 'aria-label': '鈴鈴老師' });
-  el.innerHTML = `<svg viewBox="10 8 80 92"><rect x="22" y="78" width="56" height="30" rx="22" fill="#8E6BD8"/><path d="M40 78l10 10 10-10z" fill="#fff"/>
-<circle cx="50" cy="44" r="33" fill="#5B3A29"/><rect x="17" y="44" width="66" height="34" rx="14" fill="#5B3A29"/><circle cx="50" cy="47" r="26" fill="#FFE0C7"/>
-<path d="M23 44Q26 16 52 18 78 18 77 44 66 30 54 33 44 26 34 36 28 40 23 44z" fill="#5B3A29"/><circle cx="72" cy="24" r="6" fill="#FFC93C"/><path d="M66 19h12" stroke="#FF6F91" stroke-width="3" stroke-linecap="round"/>
-<g class="eyes" fill="#3E1D0C"><ellipse cx="40" cy="47" rx="3" ry="2.4"/><ellipse cx="60" cy="47" rx="3" ry="2.4"/></g><g fill="#FF6F91" opacity=".35"><circle cx="34" cy="56" r="4.5"/><circle cx="66" cy="56" r="4.5"/></g>
-<path class="smile" d="M44 58q6 6 12 0" fill="none" stroke="#C2185B" stroke-width="2.4" stroke-linecap="round"/><ellipse class="mouth" cx="50" cy="61" rx="5" ry="4" fill="#C2185B"/></svg>`;
-  return el;
+/** 3D 鈴鈴老師：柴柴歡呼她就歡呼，說話時嘴巴會動，答錯了陪小朋友想一想 */
+function teacher() {
+  const img = pup(h('img', { alt: '鈴鈴老師' }), 't_idle');
+  let mood = '';
+  const show = () => { const n = mood === 'star' ? 't_cheer' : document.body.classList.contains('talking') ? 't_talk' : mood === 'shock' ? 't_think' : 't_idle'; if (img.dataset.n !== n) pup(img, n); };
+  const watch = new MutationObserver(show); watch.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  ['t_talk', 't_cheer', 't_think'].forEach((n) => { new Image().src = `img/still_${n}.webp`; }); // 換動作時不會閃一下
+  return { el: h('div', { class: 'teacher' }, img), feel(m) { mood = m; show(); }, stop() { watch.disconnect(); } };
 }
 
-export function playLevel(root, content, ci, li, at, { onExit, onNext, onPlace }) {
+export function playLevel(root, content, ci, li, at, { no, onExit, onNext, onPlace }) {
   const ch = content.chapters[ci], level = ch.levels[li], total = level.steps.length;
   let idx = at?.idx || 0, mistakes = at?.mistakes || 0, line = null, run = 0, alive = true, faceTimer = 0;
-  preload('common'); preload(ch.id);
+  preload('common'); preload(ch.id); song('lesson');
+  document.body.classList.toggle('upper', ch.grade > 3); // 四年級以上，課文不標注音
 
   const seg = h('div', { class: 'seg', role: 'progressbar', 'aria-label': '進度' });
   const board = h('div', { class: 'board-in' }), desk = h('div', { class: 'desk-row' });
   const say = h('div', { class: 'say-text', 'aria-live': 'polite' });
-  const shiba = h('img', { src: 'img/teacher.webp', alt: '柴柴' });
+  const shiba = pup(h('img', { alt: '柴柴' }), 'teacher'), ling = teacher();
   root.replaceChildren(h('div', { class: 'level' },
-    h('div', { class: 'top' }, round('close', '離開關卡', exit), seg, chip(zt(`${ch.short} 第${li + 1}關`))),
+    h('div', { class: 'top' }, h('button', { class: 'sq', 'aria-label': '離開關卡', onclick: exit }, icon('close')), seg, h('span', { class: 'no' }, `第 ${no} 關`)),
     h('div', { class: 'stage' },
-      h('div', { class: 'board' }, board),
       h('div', { class: 'side' },
-        h('div', { class: 'bubble' }, say, h('button', { class: 'again', 'aria-label': '再聽一次', onclick: () => go(() => talk(line)) }, icon('voice'))),
-        h('div', { class: 'pals' }, teacher(), h('div', { class: 'shiba' }, shiba)))),
-    h('div', { class: 'desk' }, desk)));
+        h('div', { class: 'talk' }, h('div', { class: 'note-bubble' }, say), h('button', { class: 'sq gold', 'aria-label': '再聽一次', onclick: () => go(() => talk(line)) }, icon('voice'))),
+        h('div', { class: 'pals' }, ling.el, h('div', { class: 'shiba' }, shiba))),
+      h('div', { class: 'work' }, h('div', { class: 'sheet' }, board), desk))));
 
-  function exit() { alive = false; run++; ear.cancel(); stop(); onExit(); }
+  function exit() { alive = false; ling.stop(); run++; ear.cancel(); stop(); onExit(); }
   /** 一次只做一件事：開始新的，舊的就停 */
   function go(fn) { const me = ++run; ear.cancel(); stop(); fn(() => alive && me === run); }
   function bubble(l) { line = l; say.replaceChildren(zt(l.text)); }
   async function talk(l) { bubble(l); await speak(l.tts); }
   const common = (k) => talk(pick(content.common[k]));
   function face(n) {
-    shiba.src = `img/${n}.webp`; clearTimeout(faceTimer);
+    pup(shiba, n); ling.feel(n); clearTimeout(faceTimer);
     shiba.classList.remove('hop'); void shiba.offsetWidth; shiba.classList.add('hop');
-    faceTimer = setTimeout(() => { shiba.src = 'img/teacher.webp'; }, 2200);
+    faceTimer = setTimeout(() => { pup(shiba, 'teacher'); ling.feel(''); }, 2200);
   }
-  function show(b, d, cls = '') {
+  function openArticle(r) {
+    const o = h('div', { class: 'overlay', onclick: (e) => { if (e.target === o) o.remove(); } }, h('div', { class: 'dialog paper-d', role: 'dialog', 'aria-label': '文章' }, h('div', { class: 'item read' }, article(r)), nbtn('回到題目', 'back', 'gold', () => o.remove())));
+    root.append(o); o.querySelector('.nb').focus();
+  }
+  function show(b, d, cls = '', dcls = '') {
+    desk.className = 'desk-row ' + dcls;
     board.className = 'board-in ' + cls; board.replaceChildren(...[b].flat(9).filter(Boolean)); desk.replaceChildren(...[d].flat(9).filter(Boolean));
     board.scrollTop = 0; fit(root);
   }
@@ -62,28 +68,29 @@ export function playLevel(root, content, ci, li, at, { onExit, onNext, onPlace }
     bubble(s);
     VIEW[s.t](s);
   }
-  const card = (kids, cls = '') => h('div', { class: 'card ' + cls }, kids);
+  const card = (kids, cls = '') => h('div', { class: 'item ' + cls }, kids);
   const listen = (label, tts) => h('button', { class: 'chalk-btn', onclick: () => go(() => speak(tts)) }, icon('voice'), zt(label));
-  const nextBtn = (off) => big('下一步', 'next', 'green', next, off);
+  const nextBtn = (off) => nbtn('下一步', 'next', 'gold', next, off);
+  const article = (s) => [h('div', { class: 'title' }, zt(s.title)), s.lines.map((l) => (/[\u4e00-\u9fff]/.test(l) ? h('p', null, zt(l, '', true)) : glyph(l)))];
 
   const VIEW = {
     say(s) {
-      show([h('div', { class: 'scene' }, ch.emoji), h('div', { class: 'chalk' }, zt(ch.title))], nextBtn());
+      show([h('div', { class: 'scene' }, ch.emoji), h('div', { class: 'hint-t' }, zt(ch.title)), h('div', { class: 'lv-t' }, zt(level.title))], nextBtn());
       go(() => talk(s));
     },
     card(s) {
-      show([s.sub && h('div', { class: 'chalk sub' }, s.sub),
-        card([h('div', { class: 'main' }, glyph(s.main, s.zhuyin)), (s.emoji || s.word) && h('div', { class: 'word' }, s.emoji && h('span', { class: 'emo' }, s.emoji), s.word)])],
-      [big('再聽一次', 'voice', 'blue', () => go(() => talk(s))), nextBtn()]);
+      show([s.sub && h('div', { class: 'hint-t' }, s.sub),
+        card([h('div', { class: 'main' }, glyph(s.main, s.zhuyin)), (s.emoji || s.word) && h('div', { class: 'word' }, s.emoji && h('span', { class: 'emo' }, s.emoji), s.word && zt(s.word))])],
+      [nbtn('再聽一次', 'voice', '', () => go(() => talk(s))), nextBtn()]);
       go(() => talk(s));
     },
     read(s) {
-      show(card([h('div', { class: 'title' }, glyph(s.title)), s.lines.map((l) => glyph(l))], 'read'),
-        [big('唸給我聽', 'voice', 'blue', () => go(() => speak(s.passage))), big('讀完了', 'next', 'green', next)]);
+      show(card(article(s), 'read'),
+        [nbtn('唸給我聽', 'voice', '', () => go(() => speak(s.passage))), nbtn('讀完了', 'next', 'gold', next)]);
       go(() => talk(s));
     },
     speak(s) {
-      const nb = nextBtn(true), msg = h('div', { class: 'chalk msg' }), box = card(h('div', { class: 'main' }, glyph(s.show, s.zhuyin)));
+      const nb = nextBtn(true), msg = h('div', { class: 'hint-t msg' }), box = card(h('div', { class: 'main' }, glyph(s.show, s.zhuyin)));
       let tries = 0;
       const mic = h('button', { class: 'mic', 'aria-label': '按這裡，唸給老師聽', onclick: hear }, h('span', null, icon('mic')));
       const tell = (t) => { msg.replaceChildren(zt(t)); };
@@ -104,7 +111,7 @@ export function playLevel(root, content, ci, li, at, { onExit, onNext, onPlace }
           if (tries >= 2) { await common('speakGiveUp'); if (ok()) await sleep(200); if (ok()) await speak(s.model); } else await common('speakRetry');
         });
       }
-      show([box, ear.ok && mic, msg], [big('聽老師唸', 'voice', 'blue', () => go(async () => { await speak(s.model); if (!ear.ok) nb.disabled = false; })), nb], 'speaking');
+      show([box, ear.ok && mic, msg], [nbtn('聽老師唸', 'voice', '', () => go(async () => { await speak(s.model); if (!ear.ok) nb.disabled = false; })), nb], 'speaking');
       if (ear.ok) tell('按麥克風，唸給老師聽'); else noMic();
       go(async (ok) => {
         await talk(s);
@@ -113,9 +120,11 @@ export function playLevel(root, content, ci, li, at, { onExit, onNext, onPlace }
       });
     },
     pick(s) {
-      const hasHan = s.show && /[\u4e00-\u9fff]/.test(s.show), long = s.show && !hasHan && s.show.split(' ').length > 3;
-      const tags = shuffle(s.options).map((o, i) => {
-        const b = h('button', { class: `tag t${i % 4}` + (o.includes(' ') ? ' multi' : ''), onclick() {
+      const HAN = /[\u4e00-\u9fff]/, han = s.show && HAN.test(s.show), long = s.show && s.show.length > 6;
+      const plain = s.options.some((o) => isZhuyin(o.replaceAll(' ', ''))); // 選注音的題目：題目上的字不能標注音
+      const phrase = s.options.some((o) => o.includes(' ') || (!isZhuyin(o) && o.length > 1)), max = Math.max(...s.options.map((o) => (HAN.test(o) ? o.length : o.split(' ').length)));
+      const tags = shuffle(s.options).map((o) => {
+        const b = h('button', { class: 'ans', onclick() {
           if (o === s.answer) {
             tags.forEach((t) => { t.disabled = true; }); b.classList.add('win');
             face('star'); sfx('ok');
@@ -126,15 +135,19 @@ export function playLevel(root, content, ci, li, at, { onExit, onNext, onPlace }
             face('shock'); sfx('bad');
             go(async (ok) => { await common('wrong'); if (s.sound && ok()) { await sleep(200); if (ok()) await speak(s.sound); } });
           }
-        } }, glyph(o));
+        } }, HAN.test(o) && o.length > 1 ? zt(o) : glyph(o));
         return b;
       });
-      show([(s.show || s.emoji) ? card([s.emoji && h('span', { class: 'emo big-emo' }, s.emoji), s.show && h('div', { class: long ? 'sentence' : 'main small' }, glyph(s.show))], long ? 'wide' : 'row') : h('div', { class: 'huh' }, '？'),
-        (s.sound || s.hint) && h('div', { class: 'row-btns' }, s.sound && listen('再聽一次', s.sound), s.hint && listen('唸給我聽', s.hint))], tags);
+      const size = !s.show ? '' : han ? (s.show.length === 1 ? 'one' : s.show.length > 24 ? 'txt small' : long ? 'txt' : 'mid') : s.show.split(' ').length > 3 ? 'txt small' : isZhuyin(s.show) ? 'zh' : 'mid';
+      const read = s.ref && level.steps.find((x) => x.t === 'read');
+      show([(s.show || s.emoji) ? h('div', { class: 'item ' + (long ? '' : 'row') + (plain ? ' plain' : '') }, s.emoji && h('span', { class: 'emo big-emo' }, s.emoji), s.show && h('div', { class: 'q ' + size }, han ? zt(s.show) : glyph(s.show))) : h('div', { class: 'huh' }, icon('voice')),
+        (s.sound || s.hint || read) && h('div', { class: 'row-btns' }, s.sound && listen('再聽一次', s.sound), s.hint && listen('唸給我聽', s.hint),
+          read && h('button', { class: 'chalk-btn', onclick: () => openArticle(read) }, icon('book'), zt('看文章')))], tags, '',
+      max > 7 ? 'rows' : phrase && max > 3 ? 'words' : tags.length === 4 ? 'four' : phrase ? 'short' : '');
       go(async (ok) => { await talk(s); if (s.sound && ok()) { await sleep(250); if (ok()) await speak(s.sound); } });
     },
     trace(s) {
-      const nb = nextBtn(true), msg = h('div', { class: 'chalk msg' });
+      const nb = nextBtn(true), msg = h('div', { class: 'hint-t msg' });
       const n = s.strokes.length;
       const tell = () => msg.replaceChildren(zt(pad.done >= n ? '完成了！' : `第 ${pad.done + 1} 畫，共 ${n} 畫`));
       const pad = tracePad(s.strokes, (ok) => {
@@ -143,7 +156,7 @@ export function playLevel(root, content, ci, li, at, { onExit, onNext, onPlace }
         if (pad.done >= n) { nb.disabled = false; face('happy'); sfx('ok'); go(() => common('traceDone')); }
       });
       const redo = () => { pad.reset(); nb.disabled = true; tell(); };
-      show([msg, pad.el], [big('看示範', 'eye', 'board-c', () => { redo(); go((ok) => pad.demo(ok)); }), big('重寫', 'replay', 'blue', () => go(redo)), nb], 'tracing');
+      show([msg, pad.el], [nbtn('看示範', 'eye', '', () => { redo(); go((ok) => pad.demo(ok)); }), nbtn('重寫', 'replay', '', () => go(redo)), nb], 'tracing');
       tell(); pad.draw();
       go(async (ok) => {
         await talk(s); if (!ok()) return;
@@ -156,9 +169,9 @@ export function playLevel(root, content, ci, li, at, { onExit, onNext, onPlace }
   function result() {
     const n = mistakes <= 1 ? 3 : mistakes <= 4 ? 2 : 1;
     P.finish(level.id, n);
-    show([h('div', { class: 'chalk done' }, zt('過關了！')), stars(n), h('div', { class: 'chalk sub' }, zt(level.title))],
-      [big('關卡清單', 'list', 'blue', exit), big('再玩一次', 'replay', 'board-c', () => { idx = 0; mistakes = 0; step(); }),
-        onNext && big('下一關', 'next', 'red', () => { alive = false; run++; stop(); onNext(); })]);
+    show([h('div', { class: 'lv-t done' }, zt('過關了！')), stars(n), h('div', { class: 'hint-t' }, zt(level.title))],
+      [nbtn('選關卡', 'list', '', exit), nbtn('再玩一次', 'replay', '', () => { idx = 0; mistakes = 0; step(); }),
+        onNext && nbtn('下一關', 'next', 'gold', () => { alive = false; run++; ling.stop(); stop(); onNext(); })]);
     face('star'); sfx('ok');
     go(() => common('levelDone'));
   }
@@ -207,12 +220,12 @@ function tracePad(strokes, onStroke) {
     el, done: 0,
     draw() {
       g.clearRect(0, 0, 100, 100);
-      poly([[50, 0], [50, 100]], '#E9A9A0', 0.4, [2, 2]); poly([[0, 50], [100, 50]], '#E9A9A0', 0.4, [2, 2]);
-      strokes.forEach((s) => poly(s, '#EADFC8', 9));
-      if (demoAt >= 0) { strokes.forEach((s, i) => poly(part(s, demoAt - i), '#2E5E4E', 9)); return; }
-      strokes.slice(0, pad.done).forEach((s) => poly(s, '#3E1D0C', 9));
+      poly([[50, 0], [50, 100]], '#C8D9C5', 0.4, [2, 2]); poly([[0, 50], [100, 50]], '#C8D9C5', 0.4, [2, 2]);
+      strokes.forEach((s) => poly(s, '#DCE6D8', 9));
+      if (demoAt >= 0) { strokes.forEach((s, i) => poly(part(s, demoAt - i), '#446E4B', 9)); return; }
+      strokes.slice(0, pad.done).forEach((s) => poly(s, '#263B33', 9));
       const s = strokes[pad.done];
-      if (s) { poly(s, '#D9381E99', 1.2, [2.4, 2.6]); dot(s.at(-1), 2.4, '#D9381E88'); dot(s[0], 4.4, '#3F8F3A'); dot(s[0], 1.7, '#fff'); }
+      if (s) { poly(s, '#446E4BCC', 1.2, [2.4, 2.6]); dot(s.at(-1), 2.4, '#B54F4388'); dot(s[0], 4.4, '#3F8F3A'); dot(s[0], 1.7, '#fff'); }
       poly(user, '#2F7FC1', 7);
     },
     reset() { pad.done = 0; user = []; demoAt = -1; pad.draw(); },

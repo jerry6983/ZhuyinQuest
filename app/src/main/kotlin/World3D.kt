@@ -64,6 +64,8 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 class WorldNode(val index: Int, val ci: Int, val li: Int, val z: Float, val chapter: Chapter, val level: Level) {
+    /** 這個年級的第幾關 */
+    val number: Int get() = index + 1
     val x: Float get() = World3D.pathX(z)
     val px: Float get() = x + 2.9f
 }
@@ -97,25 +99,25 @@ private fun shade(c: Int, f: Float): Int {
 }
 
 /** 3D 冒險世界：可以自由走動，走到關卡台座就能開始挑戰 */
-class World3D(ctx: Context, private val content: Content, private val progress: Progress) {
+class World3D(ctx: Context, private val content: Content, private val progress: Progress, val grade: Int) {
     companion object {
         fun pathX(z: Float) = 5f * sin(z * 0.045f) + 2f * sin(z * 0.11f)
 
         // 溫暖、飽和度偏低的田園色調
         val ZONE_GROUND = intArrayOf(
-            0xFF7FB069.toInt(), // 長城：青翠山林
-            0xFFE2B983.toInt(), // 佩特拉：沙漠
-            0xFF8CC46A.toInt(), // 馬丘比丘：高山草原
-            0xFFC9C27E.toInt(), // 競技場：地中海乾草
-            0xFF8FCB6E.toInt(), // 泰姬瑪哈陵：整齊草坪
-            0xFF6FA45A.toInt(), // 奇琴伊薩：叢林
-            0xFF9CCB6A.toInt(), // 救世主像：熱帶
+            0xFF7FB069.toInt(), // 青翠山林
+            0xFFE2B983.toInt(), // 沙漠
+            0xFF8CC46A.toInt(), // 高山草原
+            0xFFC9C27E.toInt(), // 地中海乾草
+            0xFF8FCB6E.toInt(), // 整齊草坪
+            0xFF6FA45A.toInt(), // 叢林
+            0xFF9CCB6A.toInt(), // 熱帶
         )
         const val PATH_COLOR = 0xFFE8D3A2.toInt()
         const val WATER = 0xFF7EC8E3.toInt()
     }
 
-    private val prefs = ctx.getSharedPreferences("world", Context.MODE_PRIVATE)
+    private val prefs = ctx.getSharedPreferences(if (grade == 1) "world" else "world$grade", Context.MODE_PRIVATE)
     val nodes = mutableListOf<WorldNode>()
     val gates = mutableListOf<Gate>()
     val zones = mutableListOf<Zone>()
@@ -124,13 +126,13 @@ class World3D(ctx: Context, private val content: Content, private val progress: 
 
     init {
         var z = 4f
-        content.chapters.forEachIndexed { ci, ch ->
+        content.ofGrade(grade).forEach { (ci, ch) ->
             val z0 = z
             gates.add(Gate(ci, z + 4f, ch))
             z += 12f
             ch.levels.forEachIndexed { li, lv ->
                 nodes.add(WorldNode(nodes.size, ci, li, z, ch, lv))
-                z += 9f
+                z += 7.5f
             }
             zones.add(Zone(ci, z0, z + 2f))
             z += 6f
@@ -165,11 +167,11 @@ class World3D(ctx: Context, private val content: Content, private val progress: 
 
     private fun groundColor(x: Float, z: Float, h: Float, rnd: Random): Int {
         val zi = zoneIndexAt(z)
-        var c = ZONE_GROUND[zi % ZONE_GROUND.size]
+        var c = ZONE_GROUND[zones[zi].ci % ZONE_GROUND.size]
         val next = zones.getOrNull(zi + 1)
         if (next != null) {
             val t = smooth(zones[zi].z1 - 4f, zones[zi].z1 + 4f, z)
-            c = mixColor(c, ZONE_GROUND[(zi + 1) % ZONE_GROUND.size], t)
+            c = mixColor(c, ZONE_GROUND[next.ci % ZONE_GROUND.size], t)
         }
         c = shade(c, 0.94f + h * 0.05f + rnd.nextFloat() * 0.08f)
         val d = abs(x - pathX(z))
@@ -336,10 +338,12 @@ class World3D(ctx: Context, private val content: Content, private val progress: 
         val eye = floatArrayOf(ex, ey, ez)
         val center = floatArrayOf(px + sin(camYaw) * 2.5f, gy + 1.5f, pz + cos(camYaw) * 2.5f)
         val parts = ArrayList<Part>(96)
-        addPlayer(parts, px, gy + py, pz)
+        addHeroShadow(parts, gy)
         addGems(parts)
         addButterflies(parts)
-        frame = Frame(eye, center, parts)
+        movePet(dt)
+        addPetShadow(parts)
+        frame = Frame(eye, center, parts, listOf(Actor(hero, tf(px, gy + py, pz, ry = facing), heroFrame()), Actor(pet, petMatrix(), petFrame())))
 
         if (w > 0 && h > 0) {
             Matrix.perspectiveM(proj, 0, CAM_FOV, w.toFloat() / h, CAM_NEAR, CAM_FAR)
@@ -356,6 +360,52 @@ class World3D(ctx: Context, private val content: Content, private val progress: 
             }
             labels = out.sortedByDescending { it.depth }
         }
+    }
+
+    // ── 柴柴：跟在主角旁邊跑，停下來就轉過來搖尾巴 ──
+    val pet = ActorData(ctx.assets.open("shiba.bin").use { it.readBytes() })
+    private var dogX = px + 1.3f
+    private var dogZ = pz - 0.4f
+    private var dogFacing = 180f
+    private var dogRun = false
+    private var dogClock = 0f
+
+    private fun movePet(dt: Float) {
+        val f = Math.toRadians(facing.toDouble()).toFloat()
+        // 目標：主角的右後方
+        val tx = px - sin(f) * 0.9f - cos(f) * 1.35f
+        val tz = pz - cos(f) * 0.9f + sin(f) * 1.35f
+        var dist = hypot(tx - dogX, tz - dogZ)
+        if (dist > 30f) { dogX = tx; dogZ = tz; dist = 0f } // 從別的地方傳送過來
+        val run = if (dogRun) dist > 0.25f else dist > (if (moving) 0.6f else 1.6f)
+        if (run != dogRun) { dogRun = run; dogClock = 0f }
+        val want: Float
+        if (run) {
+            val dx = (tx - dogX) / dist
+            val dz = (tz - dogZ) / dist
+            val speed = (dist * 4.5f).coerceIn(2.5f, 60f)
+            val step = min(dist, speed * dt)
+            dogX += dx * step; dogZ += dz * step
+            dogClock += dt * (speed / 6f).coerceIn(0.8f, 1.7f)
+            want = Math.toDegrees(atan2(dx.toDouble(), dz.toDouble())).toFloat()
+        } else {
+            dogClock += dt
+            want = Math.toDegrees(camYaw.toDouble()).toFloat() + 200f // 面向鏡頭
+        }
+        var diff = (want - dogFacing) % 360f
+        if (diff > 180f) diff -= 360f
+        if (diff < -180f) diff += 360f
+        dogFacing += diff * (dt * if (run) 10f else 4f).coerceAtMost(1f)
+    }
+
+    private fun petMatrix(): FloatArray = tf(dogX, height(dogX, dogZ), dogZ, ry = dogFacing)
+
+    private fun petFrame(): Int =
+        if (dogRun) ((dogClock / pet.runTime * pet.runFrames).toInt() % pet.runFrames)
+        else pet.runFrames + (dogClock / pet.idleTime * pet.idleFrames).toInt() % pet.idleFrames
+
+    private fun addPetShadow(parts: MutableList<Part>) {
+        parts.add(Part(Part.CYLINDER, tf(dogX, height(dogX, dogZ) + 0.05f, dogZ, 0.95f, 0.02f, 1.15f, ry = dogFacing), 0xFF5E7A4A.toInt()))
     }
 
     private fun resolveCollisions() {
@@ -385,44 +435,19 @@ class World3D(ctx: Context, private val content: Content, private val progress: 
         return Triple((nx + 1f) / 2f * w, (1f - ny) / 2f * h, o4[3])
     }
 
-    private fun mul(a: FloatArray, b: FloatArray): FloatArray = FloatArray(16).also { Matrix.multiplyMM(it, 0, a, 0, b, 0) }
+    // ── 小主角：戴黃帽、背紅書包的小學生（GPT 設計、Blender 建模） ──
+    val hero = ActorData(ctx.assets.open("hero.bin").use { it.readBytes() })
 
-    private fun addPlayer(parts: MutableList<Part>, x: Float, y: Float, z: Float) {
-        val swing = if (moving) sin(walk) * 35f else 0f
-        val bob = if (moving) abs(sin(walk)) * 0.1f else sin(time * 2f) * 0.03f
-        val base = tf(x, y + bob, z, ry = facing)
-        val skin = 0xFFFFE0C7.toInt()
-        for (side in listOf(-1f, 1f)) {
-            val m = FloatArray(16)
-            Matrix.setIdentityM(m, 0)
-            Matrix.translateM(m, 0, side * 0.16f, 0.62f, 0f)
-            Matrix.rotateM(m, 0, swing * side, 1f, 0f, 0f)
-            Matrix.translateM(m, 0, 0f, -0.31f, 0f)
-            Matrix.scaleM(m, 0, 0.22f, 0.62f, 0.26f)
-            parts.add(Part(Part.BOX, mul(base, m), 0xFF4A5A8C.toInt()))
-        }
-        for (side in listOf(-1f, 1f)) {
-            val m = FloatArray(16)
-            Matrix.setIdentityM(m, 0)
-            Matrix.translateM(m, 0, side * 0.45f, 1.22f, 0f)
-            Matrix.rotateM(m, 0, -swing * side, 1f, 0f, 0f)
-            Matrix.translateM(m, 0, 0f, -0.28f, 0f)
-            Matrix.scaleM(m, 0, 0.16f, 0.55f, 0.18f)
-            parts.add(Part(Part.BOX, mul(base, m), skin))
-        }
-        parts.add(Part(Part.CYLINDER, mul(base, tf(0f, 0.98f, 0f, 0.75f, 0.75f, 0.6f)), 0xFFE57A7A.toInt())) // 上衣
-        parts.add(Part(Part.BOX, mul(base, tf(0f, 1.0f, -0.38f, 0.55f, 0.6f, 0.25f)), 0xFFF2C14E.toInt())) // 書包
-        parts.add(Part(Part.SPHERE, mul(base, tf(0f, 1.72f, 0f, 0.82f, 0.8f, 0.8f)), skin)) // 頭
-        parts.add(Part(Part.SPHERE, mul(base, tf(0f, 1.86f, -0.06f, 0.88f, 0.62f, 0.84f)), 0xFF5B3A29.toInt())) // 頭髮
-        for (side in listOf(-1f, 1f)) {
-            parts.add(Part(Part.SPHERE, mul(base, tf(side * 0.15f, 1.72f, 0.36f, 0.11f, 0.15f, 0.08f)), 0xFF3E2C5A.toInt()))
-            parts.add(Part(Part.SPHERE, mul(base, tf(side * 0.42f, 1.92f, -0.1f, 0.22f, 0.3f, 0.22f)), 0xFF5B3A29.toInt()))
-            parts.add(Part(Part.SPHERE, mul(base, tf(side * 0.25f, 1.6f, 0.33f, 0.14f, 0.08f, 0.05f)), 0xFFF4A3A3.toInt())) // 臉頰
-        }
-        parts.add(Part(Part.SPHERE, mul(base, tf(0f, 1.6f, 0.38f, 0.14f, 0.07f, 0.05f)), 0xFFC2185B.toInt()))
-        val gy = height(x, z)
-        val shadow = (1f - py * 0.15f).coerceIn(0.5f, 1f)
-        parts.add(Part(Part.CYLINDER, tf(x, gy + 0.05f, z, 1.1f * shadow, 0.02f, 1.1f * shadow), 0xFF5E7A4A.toInt()))
+    private fun heroFrame(): Int = when {
+        py > 0.05f -> hero.jumpFrame
+        // walk 每走一圈（2π）= 左右腳各跨一步
+        moving -> ((walk / (2f * Math.PI.toFloat()) * hero.runFrames).toInt()) % hero.runFrames
+        else -> hero.runFrames + (time / hero.idleTime * hero.idleFrames).toInt() % hero.idleFrames
+    }
+
+    private fun addHeroShadow(parts: MutableList<Part>, ground: Float) {
+        val s = (1f - py * 0.15f).coerceIn(0.5f, 1f)
+        parts.add(Part(Part.CYLINDER, tf(px, ground + 0.05f, pz, 1.1f * s, 0.02f, 1.1f * s), 0xFF5E7A4A.toInt()))
     }
 
     private fun addGems(parts: MutableList<Part>) {
@@ -554,7 +579,7 @@ class World3D(ctx: Context, private val content: Content, private val progress: 
                 val zz = tz + r(0f, 3f)
                 if (abs(x - pathX(zz)) < 2.4f || inRiver(x, zz) > 0.05f) return@repeat
                 val gy = height(x, zz)
-                val zc = ZONE_GROUND[zoneIndexAt(zz) % ZONE_GROUND.size]
+                val zc = ZONE_GROUND[zones[zoneIndexAt(zz)].ci % ZONE_GROUND.size]
                 if (rnd.nextFloat() < 0.7f) {
                     for (k in 0 until 3) {
                         b.cone(tf(x + r(-0.3f, 0.3f), gy + 0.25f, zz + r(-0.3f, 0.3f), 0.18f, r(0.4f, 0.7f), 0.18f, rz = r(-15f, 15f)),
@@ -709,7 +734,7 @@ class World3D(ctx: Context, private val content: Content, private val progress: 
         val gy = height(x, z)
         val far = abs(x - pathX(z))
         when (kind) {
-            0 -> when { // 萬里長城：青山、松樹
+            0 -> when { // 青山、松樹
                 far > 20f && pick < 0.3f -> {
                     val rr = 6f + rnd.nextFloat() * 6f; val hh = 8f + rnd.nextFloat() * 10f
                     b.cone(tf(x, gy + hh / 2f - 0.5f, z, rr * 2f, hh, rr * 2f), 0xFF6E9E5E.toInt(), 9, bottom = 0xFF4E7A44.toInt())
@@ -719,7 +744,7 @@ class World3D(ctx: Context, private val content: Content, private val progress: 
                 pick < 0.85f -> lushTree(b, cols, x, z, s, 0xFF5FA154.toInt(), rnd)
                 else -> rock(b, cols, x, z, s)
             }
-            1 -> when { // 佩特拉：紅色岩壁、沙漠、棕櫚
+            1 -> when { // 紅色岩壁、沙漠、棕櫚
                 far > 13f && pick < 0.45f -> {
                     val w = 4f + rnd.nextFloat() * 6f; val h = 8f + rnd.nextFloat() * 12f
                     val col = if (rnd.nextBoolean()) 0xFFC8765A.toInt() else 0xFFB85F45.toInt()
@@ -731,7 +756,7 @@ class World3D(ctx: Context, private val content: Content, private val progress: 
                 pick < 0.8f -> rock(b, cols, x, z, s * 1.2f)
                 else -> b.sphere(tf(x, gy + 0.3f, z, 1.2f, 0.6f, 1.0f), 0xFF9AAE6A.toInt(), 3, 6) // 沙漠灌木
             }
-            2 -> when { // 馬丘比丘：梯田、石屋、羊駝
+            2 -> when { // 梯田、石屋、羊駝
                 far > 9f && pick < 0.35f -> { // 一階一階的梯田
                     for (k in 0 until 4) {
                         val w = 9f - k * 1.8f
@@ -748,16 +773,16 @@ class World3D(ctx: Context, private val content: Content, private val progress: 
                 pick < 0.7f -> llama(b, x, z, rnd.nextFloat() * 360f, if (rnd.nextBoolean()) 0xFFF5F0E6.toInt() else 0xFFC9A27E.toInt())
                 else -> lushTree(b, cols, x, z, s * 0.85f, 0xFF5E9E52.toInt(), rnd)
             }
-            3 -> when { // 羅馬競技場：柏樹、橄欖樹、石柱
+            3 -> when { // 柏樹、橄欖樹、石柱
                 pick < 0.4f -> cypress(b, cols, x, z, s)
                 pick < 0.7f -> lushTree(b, cols, x, z, s * 0.8f, 0xFF8FA36A.toInt(), rnd)
-                pick < 0.85f -> { // 倒下的古羅馬石柱
+                pick < 0.85f -> { // 倒下的古石柱
                     b.cylinder(tf(x, gy + 0.45f, z, 0.9f, 3.4f, 0.9f, rz = 90f, ry = rnd.nextFloat() * 180f), 0xFFE8D9B5.toInt(), 8)
                     cols.add(Collider(x, z, 1.4f))
                 }
                 else -> rock(b, cols, x, z, s)
             }
-            4 -> when { // 泰姬瑪哈陵：整齊的花園
+            4 -> when { // 整齊的花園
                 pick < 0.35f -> cypress(b, cols, x, z, s * 0.9f)
                 pick < 0.75f -> {
                     val pc = intArrayOf(0xFFF28FAD.toInt(), 0xFFFFD166.toInt(), 0xFFFF9F80.toInt(), 0xFFFFFFFF.toInt())
@@ -765,14 +790,14 @@ class World3D(ctx: Context, private val content: Content, private val progress: 
                 }
                 else -> lushTree(b, cols, x, z, s, 0xFF6FAF5C.toInt(), rnd)
             }
-            5 -> when { // 奇琴伊薩：叢林
+            5 -> when { // 叢林
                 pick < 0.45f -> palm(b, cols, x, z, s, rnd)
                 pick < 0.8f -> lushTree(b, cols, x, z, s * 1.1f, 0xFF3F8A4A.toInt(), rnd)
                 else -> { // 大葉子灌木
                     for (k in 0 until 5) b.box(tf(x, gy + 0.5f, z, 0.7f, 0.06f, 1.8f, ry = k * 72f, rx = -30f).also { Matrix.translateM(it, 0, 0f, 0f, 0.4f) }, 0xFF4E9A4A.toInt())
                 }
             }
-            else -> when { // 救世主像：熱帶海岸
+            else -> when { // 熱帶海岸
                 far > 18f && pick < 0.25f -> { // 圓圓的岩山
                     val rr = 4f + rnd.nextFloat() * 4f; val hh = 8f + rnd.nextFloat() * 8f
                     b.sphere(tf(x, gy + hh * 0.35f, z, rr * 2f, hh, rr * 2f), 0xFF7E9A6A.toInt(), 6, 9, bottom = 0xFF5E7A50.toInt())
@@ -785,11 +810,11 @@ class World3D(ctx: Context, private val content: Content, private val progress: 
         }
     }
 
-    /** 每一區的奇景（都用簡單的幾何形狀蓋出來） */
+    /** 每一區的地標（都用簡單的幾何形狀蓋出來） */
     private fun special(b: MeshBuilder, cols: MutableList<Collider>, zn: Zone, rnd: Random) {
         val mid = (zn.z0 + zn.z1) / 2f
         when (zn.ci % 7) {
-            0 -> { // 萬里長城：沿著山脊蜿蜒的城牆和烽火台
+            0 -> { // 沿著山脊蜿蜒的城牆和烽火台
                 val stone = 0xFFB9AE9A.toInt()
                 var z = zn.z0 - 6f
                 var n = 0
@@ -813,7 +838,7 @@ class World3D(ctx: Context, private val content: Content, private val progress: 
                     z += 2f; n++
                 }
             }
-            1 -> { // 佩特拉：刻在紅色岩壁上的寶庫
+            1 -> { // 刻在紅色岩壁上的寶庫
                 val x = pathX(zn.z1 - 6f) + 20f
                 val z = zn.z1 - 6f
                 val gy = height(x, z)
@@ -835,7 +860,7 @@ class World3D(ctx: Context, private val content: Content, private val progress: 
                 camel(b, pathX(mid) - 8f, mid, 30f)
                 camel(b, pathX(mid + 6f) - 11f, mid + 6f, 10f)
             }
-            2 -> { // 馬丘比丘：高聳的山峰和山上的石頭城
+            2 -> { // 高聳的山峰和山上的石頭城
                 val x = pathX(zn.z1) + 24f
                 val z = zn.z1 + 2f
                 val gy = height(x, z)
@@ -850,7 +875,7 @@ class World3D(ctx: Context, private val content: Content, private val progress: 
                 cols.add(Collider(pathX(mid) - 17f, mid, 6f))
                 llama(b, pathX(mid) + 7f, mid + 3f, 200f, 0xFFF5F0E6.toInt())
             }
-            3 -> { // 羅馬競技場：橢圓形的三層拱門
+            3 -> { // 橢圓形的三層拱門
                 val cx = pathX(mid) + 22f
                 val cz = mid
                 val gy = height(cx, cz)
@@ -874,7 +899,7 @@ class World3D(ctx: Context, private val content: Content, private val progress: 
                 b.cylinder(tf(cx, gy + 0.1f, cz, rx * 1.7f, 0.2f, rz * 1.7f), 0xFFD9C48F.toInt(), 20)
                 cols.add(Collider(cx, cz, 11f))
             }
-            4 -> { // 泰姬瑪哈陵：白色大圓頂、四座尖塔、長長的倒影水池
+            4 -> { // 白色大圓頂、四座尖塔、長長的倒影水池
                 val x = pathX(zn.z1) - 22f
                 val z = zn.z1 - 6f
                 val gy = height(x, z)
@@ -906,7 +931,7 @@ class World3D(ctx: Context, private val content: Content, private val progress: 
                     px += 2.2f
                 }
             }
-            5 -> { // 奇琴伊薩：階梯金字塔
+            5 -> { // 階梯金字塔
                 val x = pathX(mid) + 20f
                 val z = mid
                 val gy = height(x, z)
@@ -925,7 +950,7 @@ class World3D(ctx: Context, private val content: Content, private val progress: 
                 b.box(tf(x, gy + 14.7f, z, 5.2f, 0.4f, 5.2f), stone)
                 cols.add(Collider(x, z, 9f))
             }
-            6 -> { // 基督救世主像：山頂上張開雙臂的白色雕像
+            6 -> { // 山頂上張開雙臂的白色雕像
                 val x = pathX(zn.z1) - 22f
                 val z = zn.z1 + 2f
                 val gy = height(x, z)
@@ -1001,7 +1026,7 @@ fun WorldScreen(
                 factory = { ctx ->
                     GLSurfaceView(ctx).apply {
                         setEGLContextClientVersion(2)
-                        setRenderer(WorldRenderer({ world.staticMesh() }, { world.frame }))
+                        setRenderer(WorldRenderer({ world.staticMesh() }, listOf(world.hero, world.pet), { world.frame }))
                         renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
                     }
                 },
@@ -1089,7 +1114,7 @@ fun WorldScreen(
                 Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                app.content.chapters.forEachIndexed { ci, ch ->
+                app.content.ofGrade(app.grade).forEach { (ci, ch) ->
                     Row(
                         Modifier
                             .clip(RoundedCornerShape(50))
@@ -1147,7 +1172,7 @@ fun WorldScreen(
                     .padding(bottom = 36.dp),
             ) {
                 if (ok) {
-                    BigBtn("第 ${near.li + 1} 關 ${near.level.title}", C.Red, icon = R.drawable.ic_play, size = s(22)) {
+                    BigBtn("第 ${near.number} 關 ${near.level.title}", C.Red, icon = R.drawable.ic_play, size = s(22)) {
                         onPlay(near.ci, near.li)
                     }
                 } else {
@@ -1222,7 +1247,7 @@ private fun NodeLabel(n: WorldNode, stars: Int, unlocked: Boolean, modifier: Mod
                 .background(if (unlocked) C.Tags[n.li % 4] else Color(0xFFD8C7A8)),
             contentAlignment = Alignment.Center,
         ) {
-            if (unlocked) Text("${n.li + 1}", color = C.Ink, fontSize = 21.sp, style = BaseText)
+            if (unlocked) Text("${n.number}", color = C.Ink, fontSize = 21.sp, style = BaseText)
             else Icon24(R.drawable.ic_lock, 22.dp)
         }
         if (stars > 0) Stars(stars, 14.sp)

@@ -9,7 +9,7 @@ async function untag(b) {
   const t = new Uint8Array(await b.slice(0, 10).arrayBuffer());
   return t[0] === 73 && t[1] === 68 && t[2] === 51 ? b.slice(10 + (t[6] << 21 | t[7] << 14 | t[8] << 7 | t[9])) : b;
 }
-export const preload = (name) => (packs[name] ??= fetch(`voice/${name}.mp3`).then((r) => { if (!r.ok) throw 0; return r.blob(); }).then(untag).catch(() => { delete packs[name]; return null; }));
+export const preload = (name) => (packs[name] ??= !Object.values(index).some((v) => v[0] === name) ? Promise.resolve(null) : fetch(`voice/${name}.mp3`).then((r) => { if (!r.ok) throw 0; return r.blob(); }).then(untag).catch(() => { delete packs[name]; return null; }));
 
 const el = new Audio();
 let turn = 0, finish = null, url = '';
@@ -66,13 +66,17 @@ export function unlock() {
   if (!AC) return;
   ctx = new AC(); gain = ctx.createGain(); gain.connect(ctx.destination); gain.gain.value = 0.16;
   if (el.paused) { el.src = SILENT; el.play().catch(() => {}); }
-  for (const n of ['ok', 'bad', 'bgm']) {
-    fetch(`audio/${n}.mp3`).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((b) => { buf[n] = b; if (n === 'bgm') music(); }).catch(() => {});
+  for (const n of ['ok', 'bad', 'bgm', 'lesson']) {
+    fetch(`audio/${n}.mp3`).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((b) => { buf[n] = b; if (n === want) music(); }).catch(() => {});
   }
 }
+let want = 'bgm', now = '';
+/** 換歌：首頁是 bgm，關卡裡是比較安靜的 lesson */
+export function song(n) { want = n; music(); }
 export function music() {
-  if (!ctx || !buf.bgm) return;
-  if (P.music && !src) { src = ctx.createBufferSource(); src.buffer = buf.bgm; src.loop = true; src.connect(gain); src.start(); }
+  if (!ctx || !buf[want]) return;
+  if (src && now !== want) { src.stop(); src = null; }
+  if (P.music && !src) { now = want; src = ctx.createBufferSource(); src.buffer = buf[want]; src.loop = true; src.connect(gain); src.start(); }
   if (!P.music && src) { src.stop(); src = null; }
 }
 function duck(on) { if (ctx) gain.gain.setTargetAtTime(on ? 0.05 : 0.16, ctx.currentTime, 0.15); }

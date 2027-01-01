@@ -12,3 +12,7 @@
 /tools/run_voice.bat
 /tools/voice_log.txt
 __pycache__/
+/tools/voice_new.zip
+/tools/voice_progress.txt
+/tools/chars3d/out/
+/tools/music/out/*.wav

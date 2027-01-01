@@ -32,32 +32,48 @@ $headers = @{
     "X-Microsoft-OutputFormat"  = "audio-24khz-48kbitrate-mono-mp3"
 }
 
-$done = 0; $skip = 0; $fail = 0; $i = 0
+# 免費方案一分鐘大約只能做 20 句，被限制時會自動等一下再試，做完為止
+$new = @(); $skip = 0; $todo = @()
 foreach ($l in $lines) {
-    $i++
-    $file = Join-Path $out ($l.key + ".mp3")
-    if ((Test-Path $file) -and -not $Force) { $skip++; continue }
-    $text = [System.Security.SecurityElement]::Escape($l.tts)
-    $ssml = "<speak version='1.0' xml:lang='zh-TW' xmlns='http://www.w3.org/2001/10/synthesis'>" +
-            "<voice name='$Voice'><prosody rate='$Rate' pitch='+5%'>$text</prosody></voice></speak>"
-    $body = [System.Text.Encoding]::UTF8.GetBytes($ssml)
-    $ok = $false
-    for ($try = 1; $try -le 3 -and -not $ok; $try++) {
-        try {
-            Invoke-WebRequest -Uri $url -Method Post -Headers $headers -ContentType "application/ssml+xml; charset=utf-8" `
-                -Body $body -OutFile $file -UseBasicParsing -UserAgent "ZhuyinQuest" | Out-Null
-            $ok = $true
-        } catch {
-            $code = $_.Exception.Response.StatusCode.value__
-            if ($code -eq 401) { Write-Host "金鑰或區域錯誤（401），請檢查 -Key 和 -Region" -ForegroundColor Red; exit 1 }
-            Start-Sleep -Seconds (2 * $try)
+    if ((Test-Path (Join-Path $out ($l.key + ".mp3"))) -and -not $Force) { $skip++ } else { $todo += $l }
+}
+Write-Host "要錄 $($todo.Count) 句，已經有 $skip 句。"
+$n = 0
+for ($round = 1; $round -le 4 -and $todo.Count -gt 0; $round++) {
+    $again = @()
+    foreach ($l in $todo) {
+        $file = Join-Path $out ($l.key + ".mp3"); $part = $file + ".part"
+        $text = [System.Security.SecurityElement]::Escape($l.tts)
+        $ssml = "<speak version='1.0' xml:lang='zh-TW' xmlns='http://www.w3.org/2001/10/synthesis'>" +
+                "<voice name='$Voice'><prosody rate='$Rate' pitch='+5%'>$text</prosody></voice></speak>"
+        $body = [System.Text.Encoding]::UTF8.GetBytes($ssml)
+        $ok = $false
+        for ($try = 1; $try -le 8 -and -not $ok; $try++) {
+            try {
+                Invoke-WebRequest -Uri $url -Method Post -Headers $headers -ContentType "application/ssml+xml; charset=utf-8" `
+                    -Body $body -OutFile $part -UseBasicParsing -UserAgent "ZhuyinQuest" | Out-Null
+                if ((Get-Item $part).Length -gt 500) { Move-Item -Force $part $file; $ok = $true }
+            } catch {
+                $code = 0; if ($_.Exception.Response) { $code = $_.Exception.Response.StatusCode.value__ }
+                if ($code -eq 401) { Write-Host "金鑰或區域錯誤（401），請檢查 -Key 和 -Region" -ForegroundColor Red; exit 1 }
+                if ($code -eq 429) { Start-Sleep -Seconds 8 } else { Start-Sleep -Seconds (2 * $try) }
+            }
         }
+        if ($ok) { $new += $file; $n++ } else { $again += $l }
+        if ($n % 20 -eq 0) { Write-Host "已錄 $n 句，剩 $($lines.Count - $skip - $n) 句"; Set-Content -Path (Join-Path $here "voice_progress.txt") -Value "$n / $($lines.Count - $skip)" }
+        Start-Sleep -Milliseconds 150
     }
-    if ($ok) { $done++ } else { $fail++; Write-Host "失敗：$($l.tts)" -ForegroundColor Yellow }
-    Write-Progress -Activity "產生語音" -Status "$i / $($lines.Count)" -PercentComplete ($i * 100 / $lines.Count)
-    Start-Sleep -Milliseconds 150   # 免費方案每秒有次數限制
+    $todo = $again
 }
 
-Write-Host ""
-Write-Host "完成！新產生 $done 個，已存在略過 $skip 個，失敗 $fail 個。" -ForegroundColor Green
-Write-Host "回到 Android Studio 按 Run，老師就會用 $Voice 的聲音說話。"
+# 新錄的檔案打包成一個 zip，方便帶走
+if ($new.Count -gt 0) {
+    $tmp = Join-Path $env:TEMP "zhuyin_voice_new"; Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue; New-Item -ItemType Directory $tmp | Out-Null
+    foreach ($f in $new) { Copy-Item $f $tmp }
+    $zip = Join-Path $here "voice_new.zip"; Remove-Item -Force $zip -ErrorAction SilentlyContinue
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [System.IO.Compression.ZipFile]::CreateFromDirectory($tmp, $zip)
+    Remove-Item -Recurse -Force $tmp
+}
+Set-Content -Path (Join-Path $here "voice_progress.txt") -Value "DONE $n / $($lines.Count - $skip) fail $($todo.Count)"
+Write-Host "完成！新錄 $n 句，原本就有 $skip 句，失敗 $($todo.Count) 句。" -ForegroundColor Green
