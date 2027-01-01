@@ -10,6 +10,6 @@
 
 ## 上架進度（2027-01-01）
 - [x] 封測版程式、圖示、商店圖文、隱私權政策、表單答案
-- [ ] 隱私權政策放到公開網址
+- [x] 隱私權政策：https://qijia-app-a.vercel.app/zhuyinquest-privacy.html（檔案在 qijia-app-a 的 public/）
 - [ ] 簽名的 AAB（金鑰由 Jerry 產生和保管）
 - [ ] Play Console 建立 App、填表、上傳 Alpha、送審
